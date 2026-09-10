@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BPCL Belgaum Territory - Dealer Portal & Contact Directory</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Leaflet Map CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bpcl: {
+              blue: '#003399',
+              darkblue: '#002266',
+              light: '#e6f0fa',
+              yellow: '#FDB813',
+              gold: '#E5A50A',
+              green: '#00875A',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    #map {
+      height: 560px;
+      width: 100%;
+      border-radius: 0.75rem;
+      z-index: 10;
+    }
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printableArea, #printableArea * {
+        visibility: visible;
+      }
+      #printableArea {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased flex flex-col min-h-screen">
+
+  <!-- TOP HEADER -->
+  <header class="bg-gradient-to-r from-bpcl-darkblue via-bpcl-blue to-[#0a4dad] text-white shadow-lg sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center space-x-3.5">
+        <!-- BPCL Circular Emblem -->
+        <div class="w-11 h-11 rounded-full bg-bpcl-yellow flex items-center justify-center font-black text-bpcl-darkblue shadow-md border-2 border-white text-base">
+          BP
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-1.5">
+              Bharat Petroleum <span class="text-bpcl-yellow font-normal text-sm md:text-base border-l border-blue-400/50 pl-2">Belgaum Territory</span>
+            </h1>
+            <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-xs px-2 py-0.5 rounded-full font-medium hidden sm:inline-block">Karnataka State Office</span>
+          </div>
+          <p class="text-xs text-blue-100/80">Retail Outlets, Contact Directory & Infrastructure Portal (410 Dealers)</p>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex items-center flex-wrap gap-2 text-xs">
+        <button onclick="exportData('xlsx')" class="bg-white/10 hover:bg-white/20 border border-white/20 text-white px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 transition-colors">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i>
+          <span>Excel</span>
+        </button>
+        <button onclick="exportData('csv')" class="bg-white/10 hover:bg-white/20 border border-white/20 text-white px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 transition-colors">
+          <i data-lucide="file-text" class="w-4 h-4 text-sky-400"></i>
+          <span>CSV</span>
+        </button>
+        <button onclick="window.print()" class="bg-white/10 hover:bg-white/20 border border-white/20 text-white px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 transition-colors">
+          <i data-lucide="printer" class="w-4 h-4 text-amber-300"></i>
+          <span>Print</span>
+        </button>
+        <button onclick="reloadFromSource()" id="reloadBtn" title="Sync with Contact details belgaum dealers.xlsx" class="bg-bpcl-yellow hover:bg-bpcl-gold text-bpcl-darkblue font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow transition-colors">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span>Sync Excel</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- TERRITORY COORDINATOR BANNER -->
+  <div class="bg-white border-b border-slate-200 py-2.5 px-4 sm:px-6 lg:px-8 shadow-sm">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span class="font-semibold text-slate-700">Territory Coordinator:</span>
+        <span class="text-slate-900 font-medium">ROHIT GANGWAR</span>
+      </div>
+      <div class="flex items-center gap-4 flex-wrap">
+        <a href="tel:9909022880" class="flex items-center gap-1 text-bpcl-blue hover:underline font-medium">
+          <i data-lucide="phone-call" class="w-3.5 h-3.5"></i>
+          +91 99090 22880
+        </a>
+        <a href="mailto:rohitgangwar@bharatpetroleum.in" class="flex items-center gap-1 text-bpcl-blue hover:underline font-medium">
+          <i data-lucide="mail" class="w-3.5 h-3.5"></i>
+          rohitgangwar@bharatpetroleum.in
+        </a>
+        <span class="hidden md:inline text-slate-400">|</span>
+        <span class="hidden md:inline text-slate-500">Retail Sales Areas: Desur, Desur 2, Dharwad, Bagalkot, Haveri</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex-1 w-full">
+
+    <!-- KPI STATS CARDS -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 mb-5">
+      <div class="bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-sm flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-blue-50 text-bpcl-blue flex items-center justify-center">
+          <i data-lucide="fuel" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 font-medium">Total Retail Outlets</div>
+          <div id="statTotal" class="text-xl font-extrabold text-slate-900">410</div>
+        </div>
+      </div>
+
+      <div class="bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-sm flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+          <i data-lucide="clock" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 font-medium">24x7 Operational</div>
+          <div id="stat247" class="text-xl font-extrabold text-slate-900">138</div>
+        </div>
+      </div>
+
+      <div class="bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-sm flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 font-medium">Pure For Sure (PFS)</div>
+          <div id="statPfs" class="text-xl font-extrabold text-slate-900">76</div>
+        </div>
+      </div>
+
+      <div class="bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-sm flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <i data-lucide="zap" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 font-medium">EV Charging Hubs</div>
+          <div id="statEv" class="text-xl font-extrabold text-slate-900">103</div>
+        </div>
+      </div>
+
+      <div class="bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-sm flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
+          <i data-lucide="wind" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-500 font-medium">Air & Nitrogen</div>
+          <div id="statAir" class="text-xl font-extrabold text-slate-900">300+</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FILTER & SEARCH PANEL -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 mb-5 space-y-3.5">
+      <!-- Search Input -->
+      <div class="relative">
+        <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+        <input
+          type="text"
+          id="searchInput"
+          placeholder="Search by Dealer Name, ROID (e.g. 258183), Location, Phone number, Sales Officer..."
+          class="w-full pl-11 pr-24 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-bpcl-blue focus:border-bpcl-blue transition-all"
+        />
+        <button
+          onclick="clearSearch()"
+          id="clearSearchBtn"
+          class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-xs bg-slate-200 hover:bg-slate-300 text-slate-600 font-medium px-2.5 py-1 rounded-md"
+        >
+          Clear
+        </button>
+      </div>
+
+      <!-- Dropdown Filters Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <!-- Sales Area Filter -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Sales Area</label>
+          <select id="salesAreaFilter" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-bpcl-blue focus:outline-none">
+            <option value="">All Sales Areas (5)</option>
+            <option value="Desur Retail">Desur Retail (92)</option>
+            <option value="Haveri Retail">Haveri Retail (89)</option>
+            <option value="Bagalkot-retail">Bagalkot-retail (83)</option>
+            <option value="Dharwad Retail">Dharwad Retail (73)</option>
+            <option value="Desur 2 Retail">Desur 2 Retail (73)</option>
+          </select>
+        </div>
+
+        <!-- District Filter -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">District</label>
+          <select id="districtFilter" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-bpcl-blue focus:outline-none">
+            <option value="">All Districts (5)</option>
+            <option value="Belgaum (Belagavi)">Belgaum / Belagavi (185)</option>
+            <option value="Dharwad">Dharwad (67)</option>
+            <option value="Bagalkot">Bagalkot (63)</option>
+            <option value="Haveri">Haveri (57)</option>
+            <option value="Gadag">Gadag (38)</option>
+          </select>
+        </div>
+
+        <!-- Sales Officer Filter -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Sales Officer</label>
+          <select id="officerFilter" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-bpcl-blue focus:outline-none">
+            <option value="">All Sales Officers (5)</option>
+            <option value="Vinit Atmaram Sakhare">Vinit Atmaram Sakhare (Desur)</option>
+            <option value="Muthukumar M">Muthukumar M (Haveri)</option>
+            <option value="Spandan J Patkar">Spandan J Patkar (Bagalkot)</option>
+            <option value="Saigiridhar K">Saigiridhar K (Dharwad)</option>
+            <option value="Jaydip Chauhan">Jaydip Chauhan (Desur 2)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Quick Feature Pill Toggles -->
+      <div class="flex items-center flex-wrap gap-2 pt-1">
+        <span class="text-xs font-semibold text-slate-500 mr-1 flex items-center gap-1">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Quick Filters:
+        </span>
+
+        <button onclick="togglePill('is_24x7')" id="pill-is_24x7" class="pill-btn text-xs px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center gap-1">
+          <span>🕒 24x7 Outlet</span>
+        </button>
+        <button onclick="togglePill('is_pfs')" id="pill-is_pfs" class="pill-btn text-xs px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center gap-1">
+          <span>⭐ Pure for Sure (PFS)</span>
+        </button>
+        <button onclick="togglePill('has_ev')" id="pill-has_ev" class="pill-btn text-xs px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center gap-1">
+          <span>⚡ EV Charging</span>
+        </button>
+        <button onclick="togglePill('has_toilet')" id="pill-has_toilet" class="pill-btn text-xs px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center gap-1">
+          <span>🚻 Clean Restroom</span>
+        </button>
+        <button onclick="togglePill('has_air')" id="pill-has_air" class="pill-btn text-xs px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center gap-1">
+          <span>💨 Nitrogen / Digital Air</span>
+        </button>
+        <button onclick="togglePill('accepts_upi')" id="pill-accepts_upi" class="pill-btn text-xs px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 text-slate-600 font-medium hover:bg-slate-100 transition-colors flex items-center gap-1">
+          <span>💳 UPI / Smart Fleet</span>
+        </button>
+
+        <button onclick="resetAllFilters()" class="text-xs text-red-600 hover:text-red-700 font-medium px-2 py-1 ml-auto underline cursor-pointer">
+          Reset All Filters
+        </button>
+      </div>
+    </div>
+
+    <!-- VIEW CONTROLS & RESULT COUNT -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+      <div class="text-sm font-semibold text-slate-700">
+        Showing <span id="filteredCount" class="text-bpcl-blue font-bold">410</span> of <span id="totalCount">410</span> Retail Outlets
+      </div>
+
+      <!-- View Switcher -->
+      <div class="inline-flex rounded-xl bg-slate-200/80 p-1 text-xs font-semibold self-start sm:self-auto shadow-inner">
+        <button onclick="switchView('cards')" id="viewBtnCards" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-bpcl-blue shadow-sm transition-all">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          <span>Dealer Cards</span>
+        </button>
+        <button onclick="switchView('table')" id="viewBtnTable" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all">
+          <i data-lucide="table" class="w-4 h-4"></i>
+          <span>Contact Table</span>
+        </button>
+        <button onclick="switchView('map')" id="viewBtnMap" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition-all">
+          <i data-lucide="map-pin" class="w-4 h-4"></i>
+          <span>Interactive Map</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- VIEW 1: CARDS GRID -->
+    <div id="viewCards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <!-- Cards rendered via JS -->
+    </div>
+
+    <!-- VIEW 2: TABLE VIEW -->
+    <div id="viewTable" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider">
+              <th class="py-3 px-3.5">ROID</th>
+              <th class="py-3 px-3.5">Dealer Name</th>
+              <th class="py-3 px-3.5">Dealer Contact</th>
+              <th class="py-3 px-3.5">Sales Area</th>
+              <th class="py-3 px-3.5">District</th>
+              <th class="py-3 px-3.5">Sales Officer</th>
+              <th class="py-3 px-3.5">Key Features</th>
+              <th class="py-3 px-3.5 text-right">Quick Actions</th>
+            </tr>
+          </thead>
+          <tbody id="dealersTableBody" class="divide-y divide-slate-200">
+            <!-- Table rows rendered via JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- VIEW 3: INTERACTIVE MAP -->
+    <div id="viewMap" class="hidden bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+      <div class="mb-3 flex items-center justify-between text-xs text-slate-600 px-1">
+        <div class="flex items-center gap-3 flex-wrap">
+          <span class="font-semibold text-slate-700">Map Legend:</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-blue-600 inline-block"></span> Desur Retail</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-indigo-600 inline-block"></span> Desur 2</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span> Haveri</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-amber-600 inline-block"></span> Bagalkot</span>
+          <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-purple-600 inline-block"></span> Dharwad</span>
+        </div>
+        <span class="text-slate-400">Click any marker to view contact info & navigate</span>
+      </div>
+      <div id="map"></div>
+    </div>
+
+    <!-- EMPTY STATE -->
+    <div id="emptyState" class="hidden text-center py-16 bg-white rounded-2xl border border-slate-200 p-6">
+      <div class="w-14 h-14 bg-slate-100 rounded-full flex items-center justify-center mx-auto text-slate-400 mb-3">
+        <i data-lucide="search-x" class="w-7 h-7"></i>
+      </div>
+      <h3 class="text-base font-bold text-slate-800 mb-1">No matching retail outlets found</h3>
+      <p class="text-xs text-slate-500 max-w-sm mx-auto mb-4">Try relaxing your search terms or clearing the selected filters to see all 410 Belgaum territory dealers.</p>
+      <button onclick="resetAllFilters()" class="bg-bpcl-blue text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-bpcl-darkblue transition-colors">
+        Reset All Filters
+      </button>
+    </div>
+
+  </main>
+
+  <!-- PRINTABLE CONTAINER (HIDDEN ON SCREEN, VISIBLE ON PRINT) -->
+  <div id="printableArea" class="hidden p-6">
+    <div class="text-center mb-6">
+      <h1 class="text-2xl font-bold">Bharat Petroleum Corporation Ltd - Belgaum Territory</h1>
+      <h2 class="text-lg text-slate-700">Dealer Contact Directory & Retail Outlet Master List</h2>
+      <p class="text-sm text-slate-500 mt-1">Territory Coordinator: Rohit Gangwar (+91 99090 22880) | Total Dealers: 410</p>
+    </div>
+    <table class="w-full text-xs border border-slate-300 border-collapse">
+      <thead>
+        <tr class="bg-slate-100 border-b border-slate-300">
+          <th class="border border-slate-300 p-2 text-left">ROID</th>
+          <th class="border border-slate-300 p-2 text-left">Dealer / RO Name</th>
+          <th class="border border-slate-300 p-2 text-left">Phone Number</th>
+          <th class="border border-slate-300 p-2 text-left">Sales Area</th>
+          <th class="border border-slate-300 p-2 text-left">District</th>
+          <th class="border border-slate-300 p-2 text-left">Address</th>
+          <th class="border border-slate-300 p-2 text-left">Sales Officer</th>
+        </tr>
+      </thead>
+      <tbody id="printableTableBody">
+        <!-- Rendered for print -->
+      </tbody>
+    </table>
+  </div>
+
+  <!-- COMPREHENSIVE DEALER DETAILS MODAL -->
+  <div id="dealerModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      
+      <!-- Modal Header -->
+      <div class="bg-gradient-to-r from-bpcl-darkblue to-bpcl-blue text-white p-4 sm:p-5 flex items-start justify-between">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap mb-1">
+            <span id="modalRoidBadge" class="bg-bpcl-yellow text-bpcl-darkblue font-extrabold text-xs px-2 py-0.5 rounded-md shadow-sm">
+              ROID #258183
+            </span>
+            <span id="modalAreaBadge" class="bg-white/20 text-white text-xs px-2 py-0.5 rounded-md font-medium">
+              Desur Retail
+            </span>
+            <span id="modalDistrictBadge" class="bg-white/20 text-white text-xs px-2 py-0.5 rounded-md font-medium">
+              Belgaum
+            </span>
+          </div>
+          <h2 id="modalTitle" class="text-lg sm:text-xl font-bold tracking-tight text-white leading-snug">
+            UNITED ENERGY AND FUELS
+          </h2>
+          <p id="modalLocality" class="text-xs text-blue-100/80 mt-0.5">Belgaum, Karnataka</p>
+        </div>
+        <button onclick="closeModal()" class="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors">
+          <i data-lucide="x" class="w-6 h-6"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto custom-scrollbar space-y-4 text-xs">
+        
+        <!-- Action bar in modal -->
+        <div class="flex items-center gap-2 flex-wrap bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <a id="modalCallBtn" href="#" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 text-center shadow-sm transition-colors">
+            <i data-lucide="phone" class="w-4 h-4"></i>
+            <span>Call Dealer</span>
+          </a>
+          <a id="modalWhatsappBtn" href="#" target="_blank" class="flex-1 bg-[#25D366] hover:bg-[#20ba59] text-white font-semibold py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 text-center shadow-sm transition-colors">
+            <i data-lucide="message-circle" class="w-4 h-4"></i>
+            <span>WhatsApp</span>
+          </a>
+          <a id="modalMapsBtn" href="#" target="_blank" class="flex-1 bg-bpcl-blue hover:bg-bpcl-darkblue text-white font-semibold py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 text-center shadow-sm transition-colors">
+            <i data-lucide="navigation" class="w-4 h-4"></i>
+            <span>Google Maps</span>
+          </a>
+          <button onclick="copyDealerInfo()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-colors">
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span id="copyBtnText">Copy Details</span>
+          </button>
+        </div>
+
+        <!-- Address & Geo -->
+        <div class="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/80">
+          <h4 class="font-bold text-slate-800 text-xs mb-1.5 flex items-center gap-1.5">
+            <i data-lucide="map-pin" class="w-4 h-4 text-bpcl-blue"></i>
+            Address & Geographical Location
+          </h4>
+          <p id="modalAddress" class="text-slate-600 text-xs leading-relaxed">
+            1128/STAR/10 SAMBRA ROAD, BELGAUM, Karnataka - 590016
+          </p>
+          <div class="mt-2 flex items-center gap-4 text-slate-500 text-[11px]">
+            <span>Pincode: <strong id="modalPincode" class="text-slate-700">590016</strong></span>
+            <span>Coordinates: <strong id="modalCoords" class="text-slate-700">15.8584, 74.5370</strong></span>
+          </div>
+        </div>
+
+        <!-- Sales Officer & Coordinator -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Sales Officer Card -->
+          <div class="bg-blue-50/60 p-3 rounded-xl border border-blue-100">
+            <div class="text-[11px] font-semibold text-bpcl-blue uppercase tracking-wider mb-1">Sales Officer</div>
+            <div id="modalSoName" class="font-bold text-slate-900 text-xs">Vinit Atmaram Sakhare</div>
+            <div class="mt-2 space-y-1 text-[11px]">
+              <div class="flex items-center gap-1.5 text-slate-600">
+                <i data-lucide="phone" class="w-3 h-3 text-emerald-600"></i>
+                <a id="modalSoPhone" href="#" class="hover:underline text-bpcl-blue font-medium">+91 75069 31431</a>
+              </div>
+              <div class="flex items-center gap-1.5 text-slate-600">
+                <i data-lucide="mail" class="w-3 h-3 text-sky-600"></i>
+                <a id="modalSoEmail" href="#" class="hover:underline text-bpcl-blue truncate">vinitsakhare@bharatpetroleum.in</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Territory Coordinator Card -->
+          <div class="bg-amber-50/60 p-3 rounded-xl border border-amber-100">
+            <div class="text-[11px] font-semibold text-amber-800 uppercase tracking-wider mb-1">Territory Coordinator</div>
+            <div id="modalTcName" class="font-bold text-slate-900 text-xs">Rohit Gangwar</div>
+            <div class="mt-2 space-y-1 text-[11px]">
+              <div class="flex items-center gap-1.5 text-slate-600">
+                <i data-lucide="phone" class="w-3 h-3 text-emerald-600"></i>
+                <a id="modalTcPhone" href="tel:9909022880" class="hover:underline text-amber-900 font-medium">+91 99090 22880</a>
+              </div>
+              <div class="flex items-center gap-1.5 text-slate-600">
+                <i data-lucide="mail" class="w-3 h-3 text-sky-600"></i>
+                <a id="modalTcEmail" href="mailto:rohitgangwar@bharatpetroleum.in" class="hover:underline text-amber-900 truncate">rohitgangwar@bharatpetroleum.in</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Products & Fuel Prices -->
+        <div class="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/80">
+          <h4 class="font-bold text-slate-800 text-xs mb-2 flex items-center gap-1.5">
+            <i data-lucide="droplet" class="w-4 h-4 text-amber-500"></i>
+            Products Offered & Fuel Prices
+          </h4>
+          <div id="modalPricesList" class="flex flex-wrap gap-2">
+            <!-- Badges rendered via JS -->
+          </div>
+        </div>
+
+        <!-- Amenities & Customer Facilities -->
+        <div class="bg-slate-50/80 p-3.5 rounded-xl border border-slate-200/80">
+          <h4 class="font-bold text-slate-800 text-xs mb-2 flex items-center gap-1.5">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+            Amenities & Facilities Available
+          </h4>
+          <div id="modalAmenitiesList" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <!-- Checkmarks rendered via JS -->
+          </div>
+        </div>
+
+        <!-- Official Website Link -->
+        <div id="modalWebsiteRow" class="text-right">
+          <a id="modalWebsiteLink" href="#" target="_blank" class="inline-flex items-center gap-1 text-bpcl-blue hover:underline font-semibold text-xs">
+            <span>View Official BPCL Outlet Page</span>
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          </a>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="bg-slate-100 px-5 py-3 border-t border-slate-200 flex justify-end">
+        <button onclick="closeModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold px-4 py-1.5 rounded-lg text-xs transition-colors">
+          Close
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-auto text-center text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div>Bharat Petroleum Corporation Limited &copy; 2026. Belgaum Retail Territory.</div>
+      <div>Interactive Dealer Directory System</div>
+    </div>
+  </footer>
+
+  <!-- APPLICATION SCRIPTS -->
+  <script>
+    // State management
+    let allDealers = [];
+    let currentDealers = [];
+    let activePills = {
+      is_24x7: false,
+      is_pfs: false,
+      has_ev: false,
+      has_toilet: false,
+      has_air: false,
+      accepts_upi: false
+    };
+    let currentView = 'cards';
+    let mapInstance = null;
+    let markersLayer = null;
+    let activeModalDealer = null;
+
+    // Sales Area colors for markers
+    const areaColors = {
+      'Desur Retail': '#2563eb',     // Blue
+      'Desur 2 Retail': '#4f46e5',   // Indigo
+      'Haveri Retail': '#059669',    // Emerald
+      'Bagalkot-retail': '#d97706',  // Amber
+      'Dharwad Retail': '#9333ea',   // Purple
+      'Unassigned': '#64748b'
+    };
+
+    // Initialize application
+    document.addEventListener('DOMContentLoaded', async () => {
+      lucide.createIcons();
+      await fetchDealersData();
+      setupEventListeners();
+    });
+
+    // Fetch dealers data from Flask API
+    async function fetchDealersData() {
+      try {
+        const res = await fetch('/api/dealers');
+        const data = await res.json();
+        allDealers = data.dealers || [];
+        document.getElementById('totalCount').textContent = allDealers.length;
+        applyFilters();
+      } catch (e) {
+        console.error('Error fetching dealers:', e);
+      }
+    }
+
+    function setupEventListeners() {
+      const searchInput = document.getElementById('searchInput');
+      searchInput.addEventListener('input', () => {
+        const clearBtn = document.getElementById('clearSearchBtn');
+        if (searchInput.value.trim().length > 0) {
+          clearBtn.classList.remove('hidden');
+        } else {
+          clearBtn.classList.add('hidden');
+        }
+        applyFilters();
+      });
+
+      document.getElementById('salesAreaFilter').addEventListener('change', applyFilters);
+      document.getElementById('districtFilter').addEventListener('change', applyFilters);
+      document.getElementById('officerFilter').addEventListener('change', applyFilters);
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('searchInput');
+      input.value = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      applyFilters();
+    }
+
+    function togglePill(key) {
+      activePills[key] = !activePills[key];
+      const btn = document.getElementById('pill-' + key);
+      if (activePills[key]) {
+        btn.classList.remove('bg-slate-50', 'text-slate-600', 'border-slate-300');
+        btn.classList.add('bg-bpcl-blue', 'text-white', 'border-bpcl-blue');
+      } else {
+        btn.classList.add('bg-slate-50', 'text-slate-600', 'border-slate-300');
+        btn.classList.remove('bg-bpcl-blue', 'text-white', 'border-bpcl-blue');
+      }
+      applyFilters();
+    }
+
+    function resetAllFilters() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      document.getElementById('salesAreaFilter').value = '';
+      document.getElementById('districtFilter').value = '';
+      document.getElementById('officerFilter').value = '';
+
+      for (const key in activePills) {
+        activePills[key] = false;
+        const btn = document.getElementById('pill-' + key);
+        if (btn) {
+          btn.classList.add('bg-slate-50', 'text-slate-600', 'border-slate-300');
+          btn.classList.remove('bg-bpcl-blue', 'text-white', 'border-bpcl-blue');
+        }
+      }
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const salesArea = document.getElementById('salesAreaFilter').value;
+      const district = document.getElementById('districtFilter').value;
+      const officer = document.getElementById('officerFilter').value;
+
+      currentDealers = allDealers.filter(d => {
+        if (q) {
+          const matchStr = `${d.id} ${d.name} ${d.phone} ${d.address} ${d.district} ${d.sales_area} ${d.sales_officer.name} ${d.pincode}`.toLowerCase();
+          if (!matchStr.includes(q)) return false;
+        }
+
+        if (salesArea && d.sales_area !== salesArea) return false;
+        if (district && d.district !== district) return false;
+        if (officer && d.sales_officer.name !== officer) return false;
+
+        const amen = d.amenities;
+        if (activePills.is_24x7 && !amen.is_24x7) return false;
+        if (activePills.is_pfs && !amen.is_pfs) return false;
+        if (activePills.has_ev && !amen.has_ev) return false;
+        if (activePills.has_toilet && !amen.has_toilet) return false;
+        if (activePills.has_air && !(amen.has_digital_air || amen.has_nitrogen)) return false;
+        if (activePills.accepts_upi && !amen.accepts_upi) return false;
+
+        return true;
+      });
+
+      document.getElementById('filteredCount').textContent = currentDealers.length;
+
+      const emptyState = document.getElementById('emptyState');
+      if (currentDealers.length === 0) {
+        emptyState.classList.remove('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+      }
+
+      renderCurrentView();
+      renderPrintable();
+    }
+
+    function switchView(view) {
+      currentView = view;
+      const viewCards = document.getElementById('viewCards');
+      const viewTable = document.getElementById('viewTable');
+      const viewMap = document.getElementById('viewMap');
+
+      const btnCards = document.getElementById('viewBtnCards');
+      const btnTable = document.getElementById('viewBtnTable');
+      const btnMap = document.getElementById('viewBtnMap');
+
+      [btnCards, btnTable, btnMap].forEach(b => {
+        b.classList.remove('bg-white', 'text-bpcl-blue', 'shadow-sm');
+        b.classList.add('text-slate-600');
+      });
+
+      viewCards.classList.add('hidden');
+      viewTable.classList.add('hidden');
+      viewMap.classList.add('hidden');
+
+      if (view === 'cards') {
+        viewCards.classList.remove('hidden');
+        btnCards.classList.add('bg-white', 'text-bpcl-blue', 'shadow-sm');
+        btnCards.classList.remove('text-slate-600');
+      } else if (view === 'table') {
+        viewTable.classList.remove('hidden');
+        btnTable.classList.add('bg-white', 'text-bpcl-blue', 'shadow-sm');
+        btnTable.classList.remove('text-slate-600');
+      } else if (view === 'map') {
+        viewMap.classList.remove('hidden');
+        btnMap.classList.add('bg-white', 'text-bpcl-blue', 'shadow-sm');
+        btnMap.classList.remove('text-slate-600');
+        initOrUpdateMap();
+      }
+
+      renderCurrentView();
+    }
+
+    function renderCurrentView() {
+      if (currentView === 'cards') {
+        renderCards();
+      } else if (currentView === 'table') {
+        renderTable();
+      } else if (currentView === 'map') {
+        initOrUpdateMap();
+      }
+    }
+
+    function renderCards() {
+      const container = document.getElementById('viewCards');
+      if (currentDealers.length === 0) {
+        container.innerHTML = '';
+        return;
+      }
+
+      const html = currentDealers.map(d => {
+        const phone = d.phone;
+        const hasPhone = d.has_phone;
+        const callHref = hasPhone ? `tel:${phone}` : `tel:${d.sales_officer.phone || ''}`;
+        const waHref = hasPhone 
+          ? `https://wa.me/91${phone}?text=${encodeURIComponent(`Hello ${d.name}, regards from BPCL Belgaum Territory.`)}`
+          : '#';
+
+        const mapHref = (d.lat && d.lng) 
+          ? `https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`
+          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.name + ' ' + d.locality)}`;
+
+        // Badge tags
+        let featureBadges = '';
+        if (d.amenities.is_24x7) {
+          featureBadges += `<span class="bg-amber-100 text-amber-800 text-[10px] font-semibold px-2 py-0.5 rounded">24x7</span>`;
+        }
+        if (d.amenities.is_pfs) {
+          featureBadges += `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-semibold px-2 py-0.5 rounded">PFS</span>`;
+        }
+        if (d.amenities.has_ev) {
+          featureBadges += `<span class="bg-indigo-100 text-indigo-800 text-[10px] font-semibold px-2 py-0.5 rounded">⚡ EV</span>`;
+        }
+
+        // Price snippet
+        let priceSnippet = '';
+        if (d.prices && Object.keys(d.prices).length > 0) {
+          const parts = Object.entries(d.prices).map(([k, v]) => `<span class="text-slate-600 font-medium">${k}: ₹${v}</span>`);
+          priceSnippet = `<div class="mt-2 text-[11px] bg-slate-100/70 px-2 py-1 rounded text-slate-500 flex flex-wrap gap-2">
+            ${parts.join('<span class="text-slate-300">|</span>')}
+          </div>`;
+        }
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow p-4 flex flex-col justify-between">
+            <div>
+              <!-- Top Row: ROID and Area -->
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="bg-blue-50 text-bpcl-blue border border-blue-200 text-xs font-bold px-2 py-0.5 rounded-md">
+                  #${d.id}
+                </span>
+                <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                  <span class="bg-slate-100 text-slate-700 text-[11px] font-medium px-2 py-0.5 rounded">
+                    ${d.sales_area}
+                  </span>
+                  ${featureBadges}
+                </div>
+              </div>
+
+              <!-- RO Name -->
+              <h3 class="font-bold text-slate-900 text-sm leading-snug line-clamp-1 mb-1" title="${d.name}">
+                ${d.name}
+              </h3>
+
+              <!-- District & Location -->
+              <div class="flex items-center gap-1 text-slate-500 text-xs mb-2">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400 flex-shrink-0"></i>
+                <span class="font-medium text-slate-700">${d.district}</span>
+                <span>•</span>
+                <span class="truncate" title="${d.address}">${d.address || d.locality}</span>
+              </div>
+
+              <!-- Contact Row -->
+              <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-150 mb-3 space-y-1.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="text-slate-500 text-[11px]">Dealer Mobile:</span>
+                  <strong class="text-slate-900 font-semibold tracking-wide">
+                    ${d.phone_display}
+                  </strong>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Sales Officer:</span>
+                  <span class="font-medium text-slate-700 truncate max-w-[170px]" title="${d.sales_officer.name}">
+                    ${d.sales_officer.name}
+                  </span>
+                </div>
+              </div>
+
+              ${priceSnippet}
+            </div>
+
+            <!-- Action Buttons Footer -->
+            <div class="pt-3 mt-3 border-t border-slate-150 flex items-center gap-1.5">
+              ${hasPhone ? `
+                <a href="${callHref}" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-1.5 px-2 rounded-lg text-xs flex items-center justify-center gap-1 transition-colors" title="Call Dealer">
+                  <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+                  <span>Call</span>
+                </a>
+                <a href="${waHref}" target="_blank" class="flex-1 bg-[#25D366] hover:bg-[#20ba59] text-white font-medium py-1.5 px-2 rounded-lg text-xs flex items-center justify-center gap-1 transition-colors" title="WhatsApp Dealer">
+                  <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                  <span>WhatsApp</span>
+                </a>
+              ` : `
+                <a href="${callHref}" class="flex-1 bg-slate-600 hover:bg-slate-700 text-white font-medium py-1.5 px-2 rounded-lg text-xs flex items-center justify-center gap-1 transition-colors" title="Call Sales Officer">
+                  <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+                  <span>Officer</span>
+                </a>
+              `}
+
+              <a href="${mapHref}" target="_blank" class="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors" title="Open in Google Maps">
+                <i data-lucide="navigation" class="w-4 h-4"></i>
+              </a>
+
+              <button onclick="openDealerModal(${d.id})" class="p-1.5 bg-bpcl-light hover:bg-blue-100 text-bpcl-blue rounded-lg transition-colors font-medium text-xs flex items-center gap-1" title="View Full 88 Parameters">
+                <i data-lucide="info" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('dealersTableBody');
+      if (currentDealers.length === 0) {
+        tbody.innerHTML = '';
+        return;
+      }
+
+      tbody.innerHTML = currentDealers.map(d => {
+        const phone = d.phone;
+        const hasPhone = d.has_phone;
+        const callHref = hasPhone ? `tel:${phone}` : `tel:${d.sales_officer.phone || ''}`;
+        const mapHref = (d.lat && d.lng) 
+          ? `https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`
+          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.name)}`;
+
+        let badges = [];
+        if (d.amenities.is_24x7) badges.push('24x7');
+        if (d.amenities.is_pfs) badges.push('PFS');
+        if (d.amenities.has_ev) badges.push('EV');
+        if (d.amenities.has_toilet) badges.push('Toilet');
+
+        return `
+          <tr class="hover:bg-slate-50 transition-colors">
+            <td class="py-2.5 px-3.5 font-bold text-bpcl-blue">#${d.id}</td>
+            <td class="py-2.5 px-3.5 font-semibold text-slate-900">${d.name}</td>
+            <td class="py-2.5 px-3.5">
+              ${hasPhone ? `
+                <a href="${callHref}" class="text-emerald-700 font-semibold hover:underline flex items-center gap-1">
+                  <i data-lucide="phone" class="w-3 h-3"></i>
+                  ${d.phone_display}
+                </a>
+              ` : `
+                <span class="text-slate-400 italic">No direct number</span>
+              `}
+            </td>
+            <td class="py-2.5 px-3.5 text-slate-700 font-medium">${d.sales_area}</td>
+            <td class="py-2.5 px-3.5 text-slate-600">${d.district}</td>
+            <td class="py-2.5 px-3.5 text-slate-700">
+              <div class="font-medium">${d.sales_officer.name}</div>
+              <div class="text-[10px] text-slate-400">${d.sales_officer.phone_display}</div>
+            </td>
+            <td class="py-2.5 px-3.5">
+              <div class="flex items-center gap-1 flex-wrap">
+                ${badges.map(b => `<span class="bg-slate-100 text-slate-600 text-[10px] px-1.5 py-0.5 rounded font-medium">${b}</span>`).join('')}
+              </div>
+            </td>
+            <td class="py-2.5 px-3.5 text-right">
+              <div class="flex items-center justify-end gap-1.5">
+                ${hasPhone ? `
+                  <a href="https://wa.me/91${phone}" target="_blank" class="p-1 text-emerald-600 hover:bg-emerald-50 rounded" title="WhatsApp">
+                    <i data-lucide="message-circle" class="w-4 h-4"></i>
+                  </a>
+                ` : ''}
+                <a href="${mapHref}" target="_blank" class="p-1 text-slate-500 hover:bg-slate-100 rounded" title="Google Maps">
+                  <i data-lucide="navigation" class="w-4 h-4"></i>
+                </a>
+                <button onclick="openDealerModal(${d.id})" class="p-1 text-bpcl-blue hover:bg-blue-50 rounded" title="All Details">
+                  <i data-lucide="info" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function initOrUpdateMap() {
+      const mapContainer = document.getElementById('map');
+      if (!mapContainer) return;
+
+      if (!mapInstance) {
+        // Belgaum Territory Center approx (15.85, 75.0)
+        mapInstance = L.map('map').setView([15.65, 75.0], 8);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors | BPCL Belgaum'
+        }).addTo(mapInstance);
+
+        markersLayer = L.layerGroup().addTo(mapInstance);
+      }
+
+      // Clear existing markers
+      markersLayer.clearLayers();
+
+      const bounds = [];
+
+      currentDealers.forEach(d => {
+        if (d.lat && d.lng) {
+          bounds.push([d.lat, d.lng]);
+          const color = areaColors[d.sales_area] || '#003399';
+
+          const markerIcon = L.divIcon({
+            className: 'custom-pin',
+            html: `<div style="background-color: ${color}; width: 14px; height: 14px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
+            iconSize: [14, 14],
+            iconAnchor: [7, 7]
+          });
+
+          const marker = L.marker([d.lat, d.lng], { icon: markerIcon });
+          
+          const popupContent = `
+            <div style="font-family: inherit; font-size: 12px; min-width: 200px;">
+              <div style="font-size: 10px; color: ${color}; font-weight: bold; margin-bottom: 2px;">#${d.id} • ${d.sales_area}</div>
+              <div style="font-weight: bold; font-size: 13px; color: #0f172a; margin-bottom: 4px;">${d.name}</div>
+              <div style="color: #64748b; margin-bottom: 6px;">${d.district}</div>
+              <div style="margin-bottom: 6px;">
+                <strong>Contact:</strong> ${d.phone_display}
+              </div>
+              <div style="display: flex; gap: 6px; margin-top: 8px;">
+                <a href="https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}" target="_blank" style="background-color: #003399; color: white; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: 600; font-size: 11px;">Navigate</a>
+                ${d.has_phone ? `<a href="tel:${d.phone}" style="background-color: #059669; color: white; padding: 4px 8px; border-radius: 4px; text-decoration: none; font-weight: 600; font-size: 11px;">Call</a>` : ''}
+              </div>
+            </div>
+          `;
+
+          marker.bindPopup(popupContent);
+          markersLayer.addLayer(marker);
+        }
+      });
+
+      if (bounds.length > 0) {
+        mapInstance.fitBounds(bounds, { padding: [30, 30] });
+      }
+
+      setTimeout(() => {
+        mapInstance.invalidateSize();
+      }, 200);
+    }
+
+    function renderPrintable() {
+      const tbody = document.getElementById('printableTableBody');
+      tbody.innerHTML = currentDealers.map(d => `
+        <tr>
+          <td class="border border-slate-300 p-1.5 font-bold">${d.id}</td>
+          <td class="border border-slate-300 p-1.5 font-semibold">${d.name}</td>
+          <td class="border border-slate-300 p-1.5">${d.phone_display}</td>
+          <td class="border border-slate-300 p-1.5">${d.sales_area}</td>
+          <td class="border border-slate-300 p-1.5">${d.district}</td>
+          <td class="border border-slate-300 p-1.5">${d.address || d.locality}</td>
+          <td class="border border-slate-300 p-1.5">${d.sales_officer.name} (${d.sales_officer.phone_display})</td>
+        </tr>
+      `).join('');
+    }
+
+    // Modal details viewer
+    function openDealerModal(roid) {
+      const dealer = allDealers.find(d => d.id === roid);
+      if (!dealer) return;
+      activeModalDealer = dealer;
+
+      document.getElementById('modalRoidBadge').textContent = `ROID #${dealer.id}`;
+      document.getElementById('modalAreaBadge').textContent = dealer.sales_area;
+      document.getElementById('modalDistrictBadge').textContent = dealer.district;
+      document.getElementById('modalTitle').textContent = dealer.name;
+      document.getElementById('modalLocality').textContent = `${dealer.locality}, Karnataka`;
+
+      const hasPhone = dealer.has_phone;
+      const callBtn = document.getElementById('modalCallBtn');
+      const waBtn = document.getElementById('modalWhatsappBtn');
+      const mapsBtn = document.getElementById('modalMapsBtn');
+
+      if (hasPhone) {
+        callBtn.href = `tel:${dealer.phone}`;
+        callBtn.classList.remove('opacity-50', 'pointer-events-none');
+        waBtn.href = `https://wa.me/91${dealer.phone}?text=${encodeURIComponent(`Hello ${dealer.name}, regards from BPCL Belgaum Territory.`)}`;
+        waBtn.classList.remove('opacity-50', 'pointer-events-none');
+      } else {
+        callBtn.href = '#';
+        callBtn.classList.add('opacity-50', 'pointer-events-none');
+        waBtn.href = '#';
+        waBtn.classList.add('opacity-50', 'pointer-events-none');
+      }
+
+      if (dealer.lat && dealer.lng) {
+        mapsBtn.href = `https://www.google.com/maps/search/?api=1&query=${dealer.lat},${dealer.lng}`;
+      } else {
+        mapsBtn.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dealer.name + ' ' + dealer.locality)}`;
+      }
+
+      document.getElementById('modalAddress').textContent = dealer.address || `${dealer.locality}, Karnataka`;
+      document.getElementById('modalPincode').textContent = dealer.pincode || 'N/A';
+      document.getElementById('modalCoords').textContent = (dealer.lat && dealer.lng) ? `${dealer.lat.toFixed(5)}, ${dealer.lng.toFixed(5)}` : 'N/A';
+
+      // Sales officer
+      document.getElementById('modalSoName').textContent = dealer.sales_officer.name;
+      const soPhoneElem = document.getElementById('modalSoPhone');
+      soPhoneElem.textContent = dealer.sales_officer.phone_display;
+      soPhoneElem.href = dealer.sales_officer.phone ? `tel:${dealer.sales_officer.phone}` : '#';
+
+      const soEmailElem = document.getElementById('modalSoEmail');
+      soEmailElem.textContent = dealer.sales_officer.email || 'N/A';
+      soEmailElem.href = dealer.sales_officer.email ? `mailto:${dealer.sales_officer.email}` : '#';
+
+      // Coordinator
+      document.getElementById('modalTcName').textContent = dealer.coordinator.name;
+      document.getElementById('modalTcPhone').textContent = dealer.coordinator.phone_display;
+      document.getElementById('modalTcEmail').textContent = dealer.coordinator.email;
+
+      // Prices list
+      const pricesContainer = document.getElementById('modalPricesList');
+      if (dealer.prices && Object.keys(dealer.prices).length > 0) {
+        pricesContainer.innerHTML = Object.entries(dealer.prices).map(([prod, price]) => `
+          <div class="bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm flex items-center gap-2">
+            <span class="font-bold text-slate-800">${prod}</span>
+            <span class="text-emerald-700 font-extrabold text-sm">₹${price}</span>
+          </div>
+        `).join('');
+      } else {
+        pricesContainer.innerHTML = `<span class="text-slate-400 italic">No active price quotation in record</span>`;
+      }
+
+      // Amenities checklist
+      const amenContainer = document.getElementById('modalAmenitiesList');
+      const amenMap = [
+        { label: '24x7 Service', val: dealer.amenities.is_24x7 },
+        { label: 'Pure for Sure (PFS)', val: dealer.amenities.is_pfs },
+        { label: 'EV Charging Hub', val: dealer.amenities.has_ev },
+        { label: 'Restroom Facility', val: dealer.amenities.has_toilet },
+        { label: 'Digital Air Gauge', val: dealer.amenities.has_digital_air },
+        { label: 'Nitrogen Air', val: dealer.amenities.has_nitrogen },
+        { label: 'MAK Lubes Store', val: dealer.amenities.has_mak_lubes },
+        { label: 'Free Water Refill', val: dealer.amenities.has_free_water },
+        { label: 'Customer Parking', val: dealer.amenities.has_parking },
+        { label: 'UPI Accepted', val: dealer.amenities.accepts_upi },
+        { label: 'Card Payment', val: dealer.amenities.accepts_cards },
+        { label: 'Smart Fleet', val: dealer.amenities.has_smart_fleet },
+      ];
+
+      amenContainer.innerHTML = amenMap.map(a => `
+        <div class="flex items-center gap-1.5 ${a.val ? 'text-slate-800 font-medium' : 'text-slate-400'}">
+          <i data-lucide="${a.val ? 'check' : 'minus'}" class="w-3.5 h-3.5 ${a.val ? 'text-emerald-600 font-bold' : 'text-slate-300'}"></i>
+          <span>${a.label}</span>
+        </div>
+      `).join('');
+
+      // Website link
+      const websiteRow = document.getElementById('modalWebsiteRow');
+      const websiteLink = document.getElementById('modalWebsiteLink');
+      if (dealer.website) {
+        websiteRow.classList.remove('hidden');
+        websiteLink.href = dealer.website;
+      } else {
+        websiteRow.classList.add('hidden');
+      }
+
+      document.getElementById('dealerModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      document.getElementById('dealerModal').classList.add('hidden');
+      activeModalDealer = null;
+    }
+
+    function copyDealerInfo() {
+      if (!activeModalDealer) return;
+      const d = activeModalDealer;
+      const text = `BPCL Retail Outlet: ${d.name} (ROID: ${d.id})\n`
+        + `Sales Area: ${d.sales_area} | District: ${d.district}\n`
+        + `Dealer Mobile: ${d.phone_display}\n`
+        + `Address: ${d.address || d.locality}\n`
+        + `Sales Officer: ${d.sales_officer.name} (${d.sales_officer.phone_display})\n`
+        + `Map: https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`;
+
+      navigator.clipboard.writeText(text).then(() => {
+        const btnText = document.getElementById('copyBtnText');
+        btnText.textContent = 'Copied!';
+        setTimeout(() => {
+          btnText.textContent = 'Copy Details';
+        }, 2000);
+      });
+    }
+
+    // Export functionality
+    function exportData(format) {
+      const q = encodeURIComponent(document.getElementById('searchInput').value.trim());
+      const salesArea = encodeURIComponent(document.getElementById('salesAreaFilter').value);
+      const district = encodeURIComponent(document.getElementById('districtFilter').value);
+      const officer = encodeURIComponent(document.getElementById('officerFilter').value);
+
+      const url = `/api/export?format=${format}&q=${q}&sales_area=${salesArea}&district=${district}&officer=${officer}`;
+      window.open(url, '_blank');
+    }
+
+    // Reload from Excel
+    async function reloadFromSource() {
+      const btn = document.getElementById('reloadBtn');
+      const origText = btn.innerHTML;
+      btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i><span>Syncing...</span>`;
+      btn.disabled = true;
+
+      try {
+        const res = await fetch('/api/reload', { method: 'POST' });
+        const result = await res.json();
+        if (result.status === 'ok') {
+          await fetchDealersData();
+          alert(`Successfully synced with Excel! Loaded ${result.count} dealers.`);
+        } else {
+          alert(`Error syncing: ${result.message}`);
+        }
+      } catch (e) {
+        alert(`Error syncing: ${e.message}`);
+      } finally {
+        btn.innerHTML = origText;
+        btn.disabled = false;
+        lucide.createIcons();
+      }
+    }
+
+    // Close modal on Escape key or outside click
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+    document.getElementById('dealerModal').addEventListener('click', (e) => {
+      if (e.target.id === 'dealerModal') closeModal();
+    });
+  </script>
+</body>
+</html>

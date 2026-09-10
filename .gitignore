@@ -1,0 +1,12 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Temporary logs & tests
+*.log
+test_*.png
+
+# OS metadata
+Thumbs.db
+.DS_Store
