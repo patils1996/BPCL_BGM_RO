@@ -167,13 +167,14 @@ html_template = f"""<!DOCTYPE html>
 
     /* Top App Bar */
     .top-header {{
-      background: linear-gradient(135deg, var(--bpcl-navy) 0%, var(--bpcl-blue) 100%);
+      background: linear-gradient(135deg, #001f4d 0%, var(--bpcl-navy) 60%, #003e99 100%);
       color: white;
-      padding: 10px 16px;
+      padding: 8px 12px;
       position: sticky;
       top: 0;
       z-index: 50;
-      box-shadow: 0 4px 12px rgba(0, 43, 102, 0.15);
+      box-shadow: 0 4px 14px rgba(0, 20, 50, 0.25);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }}
 
     .header-content {{
@@ -182,27 +183,29 @@ html_template = f"""<!DOCTYPE html>
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 8px;
     }}
 
     .brand-section {{
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       text-decoration: none;
       color: inherit;
+      min-width: 0;
     }}
 
     .bp-emblem-wrap {{
-      width: 42px;
-      height: 42px;
-      border-radius: 10px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
       background: #ffffff;
       padding: 3px;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      border: 2px solid var(--bpcl-yellow);
       flex-shrink: 0;
     }}
     .bp-emblem-wrap svg {{
@@ -211,71 +214,108 @@ html_template = f"""<!DOCTYPE html>
       display: block;
     }}
 
-    .brand-title {{
-      font-size: 15px;
-      font-weight: 800;
-      letter-spacing: -0.3px;
-      line-height: 1.2;
+    .brand-text {{
       display: flex;
-      align-items: center;
-      gap: 6px;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
     }}
 
-    .brand-badge {{
-      background: var(--bpcl-yellow);
-      color: var(--bpcl-navy);
-      font-size: 10px;
-      font-weight: 700;
-      padding: 2px 6px;
-      border-radius: 4px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+    .brand-title {{
+      font-size: 13.5px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+      line-height: 1.2;
+      color: #ffffff;
     }}
 
     .brand-subtitle {{
-      font-size: 11px;
-      color: rgba(255, 255, 255, 0.85);
-      font-weight: 400;
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.8);
+      white-space: nowrap;
+      line-height: 1.2;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }}
+
+    .territory-pill {{
+      background: rgba(253, 184, 19, 0.2);
+      border: 1px solid rgba(253, 184, 19, 0.5);
+      color: #fdb813;
+      font-size: 8.5px;
+      font-weight: 800;
+      padding: 0 4px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
     }}
 
     .header-actions {{
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      flex-shrink: 0;
     }}
 
-    .btn-header {{
-      background: rgba(255, 255, 255, 0.12);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      color: white;
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
+    /* Refined Action Buttons */
+    .header-pill-install {{
+      background: linear-gradient(135deg, #fdb813 0%, #f59e0b 100%);
+      color: #002b66;
+      border: none;
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 15px;
+      font-size: 10.5px;
+      font-weight: 800;
       cursor: pointer;
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      gap: 5px;
-      text-decoration: none;
-      transition: all 0.2s;
+      gap: 3px;
+      box-shadow: 0 2px 5px rgba(253, 184, 19, 0.35);
+      transition: transform 0.15s, opacity 0.15s;
     }}
-    .btn-header:hover {{
-      background: rgba(255, 255, 255, 0.22);
+    .header-pill-install:active {{
+      transform: scale(0.95);
     }}
-    .btn-header-install {{
-      background: var(--bpcl-yellow);
-      color: var(--bpcl-navy);
-      border-color: var(--bpcl-yellow);
+
+    .header-btn-add {{
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #34d399;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 15px;
+      font-size: 10.5px;
       font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s;
     }}
-    .btn-header-install:hover {{
-      background: #f59e0b;
+    .header-btn-add:active {{
+      background: rgba(16, 185, 129, 0.3);
+      transform: scale(0.95);
     }}
-    .btn-header-add {{
-      background: #10b981;
+
+    .header-btn-icon {{
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       color: white;
-      border-color: #059669;
-      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+    }}
+    .header-btn-icon:active {{
+      background: rgba(255, 255, 255, 0.25);
+      transform: scale(0.94);
     }}
 
     /* Search & Sticky Subheader */
@@ -283,7 +323,7 @@ html_template = f"""<!DOCTYPE html>
       background: #ffffff;
       border-bottom: 1px solid var(--slate-200);
       position: sticky;
-      top: 62px;
+      top: 50px;
       z-index: 45;
       box-shadow: 0 2px 8px rgba(0,0,0,0.03);
     }}
@@ -1102,30 +1142,31 @@ html_template = f"""<!DOCTYPE html>
         <div class="bp-emblem-wrap" title="Bharat Petroleum">
           {bpcl_svg_content}
         </div>
-        <div>
-          <div class="brand-title">
-            Bharat Petroleum
-            <span class="brand-badge">Belgaum</span>
+        <div class="brand-text">
+          <div class="brand-title">Bharat Petroleum</div>
+          <div class="brand-subtitle">
+            <span class="territory-pill">Belgaum</span>
+            <span><span id="headerTotalCount">{len(dealers_list)}</span> Outlets</span>
           </div>
-          <div class="brand-subtitle"><span id="headerTotalCount">{len(dealers_list)}</span> Outlets • Territory Portal</div>
         </div>
       </div>
 
       <div class="header-actions">
         <!-- Install PWA App Button -->
-        <button id="btnHeaderInstall" onclick="triggerInstallPrompt()" class="btn-header btn-header-install" title="Install Mobile App">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <button id="btnHeaderInstall" onclick="triggerInstallPrompt()" class="header-pill-install" title="Install Mobile App">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Install</span>
         </button>
 
         <!-- Quick Add Site Button -->
-        <button onclick="openSiteEditModal()" class="btn-header btn-header-add" title="Add New Retail Outlet">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          <span class="hidden-xs">+ Site</span>
+        <button onclick="openSiteEditModal()" class="header-btn-add" title="Add New Retail Outlet">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Add</span>
         </button>
 
-        <button onclick="openFilterModal()" class="btn-header" title="Filter options">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+        <!-- Filter Icon Button -->
+        <button onclick="openFilterModal()" class="header-btn-icon" title="Filter Options">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
         </button>
       </div>
     </div>
