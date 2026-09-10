@@ -1334,13 +1334,17 @@ html_template = f"""<!DOCTYPE html>
       <div class="modal-handle-bar"></div>
       
       <div class="modal-header">
-        <button class="modal-close-btn" onclick="closeDealerModal()">✕</button>
-        <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
-          <span id="modalRoidTag" class="roid-tag" style="background:var(--bpcl-yellow); color:var(--bpcl-navy);">#258183</span>
-          <span id="modalAreaTag" class="badge" style="background:rgba(255,255,255,0.2); color:white;">Desur Retail</span>
-          <button id="modalEditDirectBtn" onclick="editCurrentDealerFromModal()" style="margin-left:auto; background:rgba(255,255,255,0.2); border:1px solid rgba(255,255,255,0.4); color:white; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:4px;">
-            ✏️ Edit Site
-          </button>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span id="modalRoidTag" class="roid-tag" style="background:var(--bpcl-yellow); color:var(--bpcl-navy);">#258183</span>
+            <span id="modalAreaTag" class="badge" style="background:rgba(255,255,255,0.2); color:white;">Desur Retail</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+            <button id="modalEditDirectBtn" onclick="editCurrentDealerFromModal()" style="background:rgba(255,255,255,0.2); border:1px solid rgba(255,255,255,0.4); color:white; padding:4px 10px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:4px;">
+              ✏️ Edit Site
+            </button>
+            <button class="modal-close-btn" onclick="closeDealerModal()" style="position:static; margin:0; flex-shrink:0;">✕</button>
+          </div>
         </div>
         <h2 id="modalName" style="font-size:16px; font-weight:800; line-height:1.3;">UNITED ENERGY AND FUELS</h2>
         <div id="modalDistrict" style="font-size:12px; color:rgba(255,255,255,0.85); margin-top:2px;">Belgaum (Belagavi), Karnataka</div>
