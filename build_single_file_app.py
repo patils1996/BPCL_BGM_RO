@@ -17,6 +17,9 @@ import os
 import re
 import pandas as pd
 from data_processor import process_dealers
+from pin_assets import (
+    PIN_BLUE_B64, PIN_ORANGE_B64, PIN_GREEN_B64, PIN_PURPLE_B64, PIN_INDIGO_B64
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 EXCEL_PATH = os.path.join(BASE_DIR, 'Contact details belgaum dealers.xlsx')
@@ -743,7 +746,7 @@ html_template = f"""<!DOCTYPE html>
       background: var(--slate-50);
     }}
 
-    /* Map View */
+    /* Map View & Floating Elements */
     .map-container {{
       background: #ffffff;
       border-radius: 16px;
@@ -751,13 +754,208 @@ html_template = f"""<!DOCTYPE html>
       padding: 10px;
       box-shadow: 0 1px 4px rgba(0,0,0,0.02);
       display: none;
+      position: relative;
     }}
     #mapView {{
-      height: 70vh;
-      min-height: 400px;
+      height: 72vh;
+      min-height: 440px;
       width: 100%;
       border-radius: 12px;
       z-index: 10;
+    }}
+
+    /* Top Map Floating Toolbar */
+    .map-top-bar {{
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      right: 18px;
+      z-index: 500;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }}
+    .map-top-bar > * {{
+      pointer-events: auto;
+    }}
+
+    .map-btn-gps {{
+      background: linear-gradient(135deg, #002b66 0%, #0044a8 100%);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.25);
+      padding: 7px 13px;
+      border-radius: 20px;
+      font-size: 11.5px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(0, 43, 102, 0.35);
+      cursor: pointer;
+      transition: all 0.2s;
+    }}
+    .map-btn-gps:hover {{
+      background: #001f4d;
+      transform: translateY(-1px);
+    }}
+    .map-btn-gps.active {{
+      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+      box-shadow: 0 3px 10px rgba(16, 185, 129, 0.4);
+    }}
+
+    .map-btn-tool {{
+      background: white;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+      padding: 7px 11px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+      cursor: pointer;
+      transition: all 0.15s;
+    }}
+    .map-btn-tool:hover {{
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }}
+
+    /* Nearest Stations Floating Drawer */
+    .nearest-drawer {{
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.18);
+      border: 1px solid #e2e8f0;
+      z-index: 500;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(0);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      max-height: 280px;
+    }}
+    .nearest-drawer.minimized {{
+      transform: translateY(calc(100% - 40px));
+    }}
+
+    .nearest-header {{
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      background: #fafafa;
+      border-top-left-radius: 16px;
+      border-top-right-radius: 16px;
+      user-select: none;
+    }}
+    .nearest-drag-handle {{
+      width: 32px;
+      height: 4px;
+      background: #cbd5e1;
+      border-radius: 2px;
+      margin: 0 auto 5px;
+    }}
+
+    .nearest-cards-container {{
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 10px 12px;
+      display: flex;
+      gap: 10px;
+      -webkit-overflow-scrolling: touch;
+    }}
+
+    .nearest-station-card {{
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 9px 11px;
+      min-width: 220px;
+      max-width: 240px;
+      flex-shrink: 0;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all 0.15s;
+      cursor: pointer;
+    }}
+    .nearest-station-card:hover {{
+      transform: translateY(-2px);
+      border-color: #0044a8;
+      box-shadow: 0 4px 10px rgba(0,68,168,0.12);
+    }}
+    .nearest-station-card.active {{
+      border: 2px solid #0044a8;
+      background: #f8faff;
+    }}
+
+    .nearest-dist-badge {{
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }}
+
+    /* User GPS pulsating radar marker */
+    .gps-marker {{
+      position: relative;
+      width: 22px;
+      height: 22px;
+    }}
+    .gps-dot {{
+      width: 14px;
+      height: 14px;
+      background: #0066ff;
+      border: 3px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 0 8px rgba(0, 102, 255, 0.7);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 2;
+    }}
+    .gps-pulse {{
+      width: 44px;
+      height: 44px;
+      background: rgba(0, 102, 255, 0.28);
+      border-radius: 50%;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      animation: gpsPulse 2s infinite ease-out;
+      z-index: 1;
+    }}
+    @keyframes gpsPulse {{
+      0% {{ transform: translate(-50%, -50%) scale(0.3); opacity: 1; }}
+      100% {{ transform: translate(-50%, -50%) scale(1.6); opacity: 0; }}
+    }}
+
+    .ro-pin-icon {{
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.32));
+      transition: transform 0.15s ease-out;
+      cursor: pointer;
+    }}
+    .ro-pin-icon:hover {{
+      transform: scale(1.22);
+      z-index: 1000 !important;
     }}
 
     /* Manage Sites View */
@@ -1185,6 +1383,7 @@ html_template = f"""<!DOCTYPE html>
     <!-- Quick Filter Chips Carousel -->
     <div class="chip-scroll-container">
       <div class="filter-chip active" id="chip-area-all" onclick="setSalesAreaFilter('')">All Areas (<span id="countAreaAll">410</span>)</div>
+      <div class="filter-chip" id="chip-nearest" onclick="toggleGPSFilter()">📍 Nearest</div>
       <div class="filter-chip" id="chip-area-desur" onclick="setSalesAreaFilter('Desur Retail')">Desur (<span id="countAreaDesur">92</span>)</div>
       <div class="filter-chip" id="chip-area-desur2" onclick="setSalesAreaFilter('Desur 2 Retail')">Desur 2 (<span id="countAreaDesur2">73</span>)</div>
       <div class="filter-chip" id="chip-area-haveri" onclick="setSalesAreaFilter('Haveri Retail')">Haveri (<span id="countAreaHaveri">89</span>)</div>
@@ -1299,11 +1498,45 @@ html_template = f"""<!DOCTYPE html>
 
     <!-- VIEW 3: MAP VIEW -->
     <div id="mapContainer" class="map-container">
-      <div style="font-size:12px; color:var(--slate-500); margin-bottom:8px; display:flex; justify-content:space-between;">
-        <span>Tap any marker to call or navigate</span>
-        <span id="mapCount">410 markers</span>
+      <!-- Floating Top Map Toolbar -->
+      <div class="map-top-bar">
+        <button id="btnGps" class="map-btn-gps" onclick="toggleGPS(true)" title="Find Nearest BPCL Sites using my GPS">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+          <span id="gpsBtnText">📍 Nearest Sites</span>
+        </button>
+
+        <div style="display:flex; gap:6px;">
+          <button class="map-btn-tool" onclick="togglePinColors()" id="btnColorToggle" title="Toggle between Area Colors and BPCL Blue">
+            <span>🎨</span>
+            <span id="colorToggleText">Area Colors</span>
+          </button>
+          <button class="map-btn-tool" onclick="resetMapBounds()" title="Fit Territory View">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            <span>Fit</span>
+          </button>
+        </div>
       </div>
+
       <div id="mapView"></div>
+
+      <!-- Nearest Stations Floating Drawer -->
+      <div id="nearestDrawer" class="nearest-drawer" style="display:none;">
+        <div class="nearest-header" onclick="toggleDrawer()">
+          <div style="flex:1;">
+            <div class="nearest-drag-handle"></div>
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="font-size:12.5px; font-weight:800; color:#0f172a;">📍 Nearest BPCL Outlets</span>
+                <span id="nearestCountBadge" style="background:#0044a8; color:white; font-size:10px; font-weight:700; padding:1px 6px; border-radius:10px;">5 sites</span>
+              </div>
+              <span style="font-size:11px; color:#64748b;" id="drawerToggleIcon">▼ Minimize</span>
+            </div>
+          </div>
+        </div>
+        <div id="nearestCardsList" class="nearest-cards-container">
+          <!-- Injected dynamically -->
+        </div>
+      </div>
     </div>
 
     <!-- VIEW 4: SEPARATE MANAGE SITES VIEW -->
@@ -2003,6 +2236,26 @@ html_template = f"""<!DOCTYPE html>
     let mapInstance = null;
     let mapMarkersLayer = null;
 
+    // Retina Fuel Station Pin Icons (Base64)
+    const PIN_BLUE = "data:image/png;base64,{PIN_BLUE_B64}";
+    const PIN_ICONS = {{
+      'default': "data:image/png;base64,{PIN_BLUE_B64}",
+      'Desur Retail': "data:image/png;base64,{PIN_BLUE_B64}",
+      'Desur 2 Retail': "data:image/png;base64,{PIN_INDIGO_B64}",
+      'Bagalkot-retail': "data:image/png;base64,{PIN_ORANGE_B64}",
+      'Haveri Retail': "data:image/png;base64,{PIN_GREEN_B64}",
+      'Dharwad Retail': "data:image/png;base64,{PIN_PURPLE_B64}",
+      'Unassigned': "data:image/png;base64,{PIN_BLUE_B64}"
+    }};
+
+    let colorByArea = true;
+    let userLocation = null;
+    let userGpsMarker = null;
+    let userGpsCircle = null;
+    let nearestConnectorLine = null;
+    let markerRegistry = {{}};
+    let sortByDistanceActive = false;
+
     // Area pin colors
     const areaColors = {{
       'Desur Retail': '#2563eb',
@@ -2111,6 +2364,10 @@ html_template = f"""<!DOCTYPE html>
 
         return true;
       }});
+
+      if (sortByDistanceActive && userLocation) {{
+        filteredDealers.sort((a, b) => (a._distKm != null ? a._distKm : 999999) - (b._distKm != null ? b._distKm : 999999));
+      }}
 
       document.getElementById('visibleCount').textContent = filteredDealers.length;
 
@@ -2228,6 +2485,9 @@ html_template = f"""<!DOCTYPE html>
           : `https://www.google.com/maps/search/?api=1&query=${{encodeURIComponent(d.name + ' ' + d.dist)}}`;
 
         let badges = `<span class="badge">${{d.area.replace(' Retail', '')}}</span>`;
+        if (d._distKm != null && d._distKm < 9999) {{
+          badges += `<span class="badge nearest-dist-badge">📍 ${{formatDistance(d._distKm)}}</span>`;
+        }}
         if (d.amen.is_24x7) badges += `<span class="badge badge-247">24×7</span>`;
         if (d.amen.is_pfs) badges += `<span class="badge badge-pfs">PFS</span>`;
         if (d.is_custom) badges += `<span class="badge badge-custom">Custom</span>`;
@@ -2394,12 +2654,30 @@ html_template = f"""<!DOCTYPE html>
       }}).join('');
     }}
 
+    // =========================================================================
+    // MAP, CUSTOM FUEL PUMP PIN & GPS LOCATION LOGIC
+    // =========================================================================
+    function getPinIcon(area) {{
+      const iconUrl = colorByArea ? (PIN_ICONS[area] || PIN_BLUE) : PIN_BLUE;
+      return L.icon({{
+        iconUrl: iconUrl,
+        iconSize: [26, 36],
+        iconAnchor: [13, 36],
+        popupAnchor: [0, -32],
+        className: 'ro-pin-icon'
+      }});
+    }}
+
     function renderMap() {{
       const container = document.getElementById('mapView');
       if (!container) return;
 
       if (!mapInstance) {{
-        mapInstance = L.map('mapView').setView([15.65, 75.1], 8);
+        mapInstance = L.map('mapView', {{
+          zoomControl: true,
+          attributionControl: true
+        }}).setView([15.65, 75.1], 8);
+
         L.tileLayer('https://{{s}}.tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png', {{
           maxZoom: 18,
           attribution: '&copy; OpenStreetMap | BPCL'
@@ -2408,6 +2686,7 @@ html_template = f"""<!DOCTYPE html>
       }}
 
       mapMarkersLayer.clearLayers();
+      markerRegistry = {{}};
       const bounds = [];
       let count = 0;
 
@@ -2415,45 +2694,251 @@ html_template = f"""<!DOCTYPE html>
         if (d.lat && d.lng) {{
           count++;
           bounds.push([d.lat, d.lng]);
-          const color = areaColors[d.area] || '#0044a8';
+          const pin = getPinIcon(d.area);
 
-          const marker = L.circleMarker([d.lat, d.lng], {{
-            radius: 6,
-            fillColor: color,
-            color: '#ffffff',
-            weight: 2,
-            opacity: 1,
-            fillOpacity: 0.9
-          }});
+          const marker = L.marker([d.lat, d.lng], {{ icon: pin }});
 
           const popupContent = `
-            <div style="font-family:inherit; font-size:12px; min-width:180px;">
-              <div style="font-size:10px; color:${{color}}; font-weight:700;">#${{d.id}} • ${{d.area}}</div>
-              <strong style="font-size:13px; color:#0f172a; display:block; margin:2px 0 4px;">${{d.name}}</strong>
-              <div style="color:#64748b; margin-bottom:4px;">${{d.dist}}</div>
+            <div style="font-family:inherit; font-size:12px; min-width:185px;">
+              <div style="font-size:10px; color:#0044a8; font-weight:700;">#${{d.id}} • ${{d.area}}</div>
+              <strong style="font-size:13px; color:#0f172a; display:block; margin:2px 0 3px;">${{d.name}}</strong>
+              <div style="color:#64748b; margin-bottom:4px; font-size:11px;">${{d.dist}}</div>
+              ${{d._distKm != null && d._distKm < 9999 ? `<div style="color:#0369a1; font-weight:800; font-size:11.5px; margin-bottom:4px;">📍 ${{formatDistance(d._distKm)}} from your location</div>` : ''}}
               <div style="font-size:11px; margin-bottom:2px;"><strong>SO:</strong> ${{d.so.name}} (${{d.so.phone_disp}})</div>
               <div style="font-size:11px; margin-bottom:6px;"><strong>EO:</strong> ${{d.eo.name}} (${{d.eo.phone_disp}})</div>
-              <div style="display:flex; gap:6px;">
-                <a href="https://www.google.com/maps/dir/?api=1&destination=${{d.lat}},${{d.lng}}" target="_blank" style="background:#0044a8; color:white; padding:4px 8px; border-radius:4px; text-decoration:none; font-weight:600; font-size:11px;">Navigate</a>
-                ${{d.has_phone ? `<a href="tel:${{d.phone}}" style="background:#059669; color:white; padding:4px 8px; border-radius:4px; text-decoration:none; font-weight:600; font-size:11px;">Call</a>` : ''}}
+              <div style="display:flex; gap:6px; margin-top:4px;">
+                <a href="https://www.google.com/maps/dir/?api=1&destination=${{d.lat}},${{d.lng}}" target="_blank" style="flex:1; text-align:center; background:#0044a8; color:white; padding:5px 8px; border-radius:6px; text-decoration:none; font-weight:700; font-size:11px;">Navigate</a>
+                ${{d.has_phone ? `<a href="tel:${{d.phone}}" style="background:#059669; color:white; padding:5px 8px; border-radius:6px; text-decoration:none; font-weight:700; font-size:11px;">Call</a>` : ''}}
               </div>
             </div>
           `;
 
           marker.bindPopup(popupContent);
+          markerRegistry[d.id] = marker;
           mapMarkersLayer.addLayer(marker);
         }}
       }});
 
-      document.getElementById('mapCount').textContent = `${{count}} markers`;
+      // Re-add user GPS marker & connector line if active
+      if (userLocation && userGpsMarker) {{
+        userGpsMarker.addTo(mapInstance);
+        if (userGpsCircle) userGpsCircle.addTo(mapInstance);
+        if (nearestConnectorLine) nearestConnectorLine.addTo(mapInstance);
+      }}
 
-      if (bounds.length > 0) {{
+      if (!userLocation && bounds.length > 0) {{
         mapInstance.fitBounds(bounds, {{ padding: [30, 30] }});
       }}
 
       setTimeout(() => {{
         if (mapInstance) mapInstance.invalidateSize();
       }}, 200);
+    }}
+
+    function togglePinColors() {{
+      colorByArea = !colorByArea;
+      const txt = document.getElementById('colorToggleText');
+      if (txt) txt.textContent = colorByArea ? 'Area Colors' : 'BPCL Blue';
+      renderMap();
+      showToast(colorByArea ? 'Pins: Color-coded by Sales Area' : 'Pins: Unified BPCL Blue');
+    }}
+
+    function resetMapBounds() {{
+      const bounds = [];
+      filteredDealers.forEach(d => {{
+        if (d.lat && d.lng) bounds.push([d.lat, d.lng]);
+      }});
+      if (bounds.length > 0 && mapInstance) {{
+        mapInstance.fitBounds(bounds, {{ padding: [30, 30] }});
+      }}
+    }}
+
+    // Haversine geodesic distance in km
+    function calcDistanceKm(lat1, lon1, lat2, lon2) {{
+      const R = 6371;
+      const dLat = (lat2 - lat1) * (Math.PI / 180);
+      const dLon = (lon2 - lon1) * (Math.PI / 180);
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }}
+
+    function formatDistance(distKm) {{
+      if (distKm < 1) return Math.round(distKm * 1000) + ' m';
+      return distKm.toFixed(1) + ' km';
+    }}
+
+    function toggleGPS(focusMap = false) {{
+      const btn = document.getElementById('btnGps');
+      const txt = document.getElementById('gpsBtnText');
+      if (txt) txt.textContent = 'Locating...';
+
+      if (!navigator.geolocation) {{
+        showToast('Geolocation is not supported on this browser.');
+        if (txt) txt.textContent = '📍 Nearest Sites';
+        return;
+      }}
+
+      navigator.geolocation.getCurrentPosition(
+        pos => {{
+          handleLocationSuccess(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, focusMap);
+        }},
+        err => {{
+          console.warn('Geolocation error:', err);
+          let msg = 'Could not get GPS location. Please check browser permissions.';
+          if (err.code === 1) msg = 'Location access denied. Please allow GPS access in site settings.';
+          showToast(msg);
+          if (txt) txt.textContent = '📍 Nearest Sites';
+        }},
+        {{ enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }}
+      );
+    }}
+
+    function handleLocationSuccess(lat, lng, accuracy, focusMap = false) {{
+      userLocation = {{ lat, lng, accuracy }};
+      const btn = document.getElementById('btnGps');
+      const txt = document.getElementById('gpsBtnText');
+      if (btn) btn.classList.add('active');
+      if (txt) txt.textContent = '📍 GPS Active';
+
+      // Calculate distance for all dealers
+      DEALERS_DATA.forEach(d => {{
+        if (d.lat && d.lng) {{
+          d._distKm = calcDistanceKm(lat, lng, d.lat, d.lng);
+        }} else {{
+          d._distKm = 999999;
+        }}
+      }});
+
+      // Sort dealers by distance ascending
+      const sortedByDist = [...DEALERS_DATA].filter(d => d.lat && d.lng).sort((a, b) => a._distKm - b._distKm);
+      const topNearest = sortedByDist.slice(0, 6);
+
+      // Create/update user GPS pulsating marker
+      if (!mapInstance) renderMap();
+      if (userGpsMarker && mapInstance) mapInstance.removeLayer(userGpsMarker);
+      if (userGpsCircle && mapInstance) mapInstance.removeLayer(userGpsCircle);
+      if (nearestConnectorLine && mapInstance) mapInstance.removeLayer(nearestConnectorLine);
+
+      const userIcon = L.divIcon({{
+        className: 'gps-marker-container',
+        html: '<div class="gps-marker"><div class="gps-pulse"></div><div class="gps-dot"></div></div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
+      }});
+
+      userGpsMarker = L.marker([lat, lng], {{ icon: userIcon, zIndexOffset: 2000 }});
+      userGpsMarker.bindPopup(`
+        <div style="font-size:12px; font-weight:600;">
+          <strong>📍 Your Current GPS Location</strong>
+          <div style="color:#64748b; font-size:11px; margin-top:2px;">Accuracy: &plusmn;${{Math.round(accuracy || 20)}}m</div>
+        </div>
+      `);
+
+      userGpsCircle = L.circle([lat, lng], {{
+        radius: Math.max(accuracy || 40, 60),
+        color: '#0066ff',
+        fillColor: '#0066ff',
+        fillOpacity: 0.12,
+        weight: 1.5
+      }});
+
+      if (mapInstance) {{
+        userGpsMarker.addTo(mapInstance);
+        userGpsCircle.addTo(mapInstance);
+      }}
+
+      // Populate Nearest Drawer
+      const drawer = document.getElementById('nearestDrawer');
+      const list = document.getElementById('nearestCardsList');
+      if (drawer && list) {{
+        drawer.style.display = 'flex';
+        drawer.classList.remove('minimized');
+        document.getElementById('nearestCountBadge').textContent = `${{topNearest.length}} sites`;
+
+        list.innerHTML = topNearest.map((s, idx) => `
+          <div class="nearest-station-card ${{idx === 0 ? 'active' : ''}}" onclick="focusStation('${{s.id}}', ${{s.lat}}, ${{s.lng}})">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:4px;">
+              <span class="nearest-dist-badge">📍 ${{formatDistance(s._distKm)}}</span>
+              <span style="font-size:10px; color:#64748b; font-weight:700;">#${{s.id}}</span>
+            </div>
+            <strong style="font-size:12px; color:#0f172a; line-height:1.2; margin-bottom:3px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
+              ${{s.name}}
+            </strong>
+            <div style="font-size:10.5px; color:#64748b; margin-bottom:6px;">${{s.area.replace(' Retail', '')}} • ${{s.dist}}</div>
+            <div style="display:flex; gap:6px; margin-top:auto;">
+              <a href="https://www.google.com/maps/dir/?api=1&destination=${{s.lat}},${{s.lng}}" target="_blank" onclick="event.stopPropagation()" style="flex:1; text-align:center; background:#0044a8; color:white; padding:5px 6px; border-radius:6px; font-size:10.5px; font-weight:700; text-decoration:none;">Directions</a>
+              ${{s.has_phone ? `<a href="tel:${{s.phone}}" onclick="event.stopPropagation()" style="background:#059669; color:white; padding:5px 6px; border-radius:6px; font-size:10.5px; font-weight:700; text-decoration:none;">Call</a>` : ''}}
+            </div>
+          </div>
+        `).join('');
+      }}
+
+      // Draw dashed connector line to closest outlet
+      if (topNearest.length > 0 && mapInstance) {{
+        const closest = topNearest[0];
+        nearestConnectorLine = L.polyline([[lat, lng], [closest.lat, closest.lng]], {{
+          color: '#0044a8',
+          weight: 2.5,
+          dashArray: '5, 8',
+          opacity: 0.75
+        }}).addTo(mapInstance);
+
+        if (focusMap || currentView === 'map') {{
+          const fitBoundsPts = [[lat, lng]];
+          topNearest.slice(0, 3).forEach(s => fitBoundsPts.push([s.lat, s.lng]));
+          mapInstance.fitBounds(fitBoundsPts, {{ padding: [60, 60], maxZoom: 14 }});
+        }}
+      }}
+
+      // If user enabled "Nearest" filter chip or is on cards view, update cards view
+      if (sortByDistanceActive || currentView === 'cards') {{
+        renderCards();
+      }}
+
+      showToast(`Nearest: ${{topNearest[0] ? topNearest[0].name + ' (' + formatDistance(topNearest[0]._distKm) + ')' : ''}}`);
+    }}
+
+    function toggleGPSFilter() {{
+      sortByDistanceActive = !sortByDistanceActive;
+      const chip = document.getElementById('chip-nearest');
+      if (chip) {{
+        if (sortByDistanceActive) chip.classList.add('active');
+        else chip.classList.remove('active');
+      }}
+
+      if (sortByDistanceActive) {{
+        if (!userLocation) {{
+          toggleGPS(false);
+        }} else {{
+          showToast('Sorted by nearest to your GPS location');
+          applyFilters();
+        }}
+      }} else {{
+        applyFilters();
+      }}
+    }}
+
+    function focusStation(id, lat, lng) {{
+      if (!mapInstance) return;
+      mapInstance.flyTo([lat, lng], 15, {{ duration: 0.8 }});
+      const marker = markerRegistry[id];
+      if (marker) {{
+        setTimeout(() => marker.openPopup(), 450);
+      }}
+    }}
+
+    function toggleDrawer() {{
+      const drawer = document.getElementById('nearestDrawer');
+      const icon = document.getElementById('drawerToggleIcon');
+      if (drawer) {{
+        drawer.classList.toggle('minimized');
+        if (icon) {{
+          icon.textContent = drawer.classList.contains('minimized') ? '▲ Expand' : '▼ Minimize';
+        }}
+      }}
     }}
 
     // =========================================================================
@@ -2700,7 +3185,11 @@ html_template = f"""<!DOCTYPE html>
       document.getElementById('modalRoidTag').textContent = `#${{d.id}}`;
       document.getElementById('modalAreaTag').textContent = d.area;
       document.getElementById('modalName').textContent = d.name;
-      document.getElementById('modalDistrict').textContent = `${{d.dist}}, Karnataka`;
+      if (d._distKm != null && d._distKm < 9999) {{
+        document.getElementById('modalDistrict').innerHTML = `${{d.dist}}, Karnataka &bull; <span style="color:#0369a1; font-weight:700;">📍 ${{formatDistance(d._distKm)}} away</span>`;
+      }} else {{
+        document.getElementById('modalDistrict').textContent = `${{d.dist}}, Karnataka`;
+      }}
 
       const callBtn = document.getElementById('modalCallBtn');
       const waBtn = document.getElementById('modalWaBtn');
