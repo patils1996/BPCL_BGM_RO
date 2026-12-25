@@ -1,5 +1,5 @@
 // BPCL Belgaum Territory Service Worker (Offline Cache)
-const CACHE_NAME = 'bpcl-dealers-v3';
+const CACHE_NAME = 'bpcl-dealers-v4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -7,6 +7,8 @@ const ASSETS_TO_CACHE = [
   './manifest.json',
   './bpcl_logo.svg',
   './ro_pin.png',
+  './bpcl_site_locator_qr.png',
+  './bpcl_site_qr_bare.png',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',

@@ -20,6 +20,9 @@ from data_processor import process_dealers
 from pin_assets import (
     PIN_BLUE_B64, PIN_ORANGE_B64, PIN_GREEN_B64, PIN_PURPLE_B64, PIN_INDIGO_B64
 )
+from qr_assets import (
+    SITE_QR_URL, SITE_QR_CARD_B64
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 EXCEL_PATH = os.path.join(BASE_DIR, 'Contact details belgaum dealers.xlsx')
@@ -30,7 +33,18 @@ with open(SVG_PATH, 'r', encoding='utf-8') as f:
     bpcl_svg_content = f.read().strip()
 
 def get_optimized_dealers():
-    raw_dealers = process_dealers(EXCEL_PATH)
+    try:
+        raw_dealers = process_dealers(EXCEL_PATH)
+    except PermissionError:
+        existing_index = os.path.join(BASE_DIR, 'index.html')
+        if os.path.exists(existing_index):
+            with open(existing_index, 'r', encoding='utf-8') as f:
+                txt = f.read()
+            m = re.search(r'const BASE_DEALERS_DATA = (\[.*?\]);', txt, re.S)
+            if m:
+                print("Note: Excel file is locked; reusing 410 dealer records from existing index.html.")
+                return json.loads(m.group(1))
+        raise
     optimized = []
     
     for d in raw_dealers:
@@ -1384,6 +1398,7 @@ html_template = f"""<!DOCTYPE html>
     <div class="chip-scroll-container">
       <div class="filter-chip active" id="chip-area-all" onclick="setSalesAreaFilter('')">All Areas (<span id="countAreaAll">410</span>)</div>
       <div class="filter-chip" id="chip-nearest" onclick="toggleGPSFilter()">📍 Nearest</div>
+      <div class="filter-chip" id="chip-qr" onclick="openQrModal()">📱 Site QR</div>
       <div class="filter-chip" id="chip-area-desur" onclick="setSalesAreaFilter('Desur Retail')">Desur (<span id="countAreaDesur">92</span>)</div>
       <div class="filter-chip" id="chip-area-desur2" onclick="setSalesAreaFilter('Desur 2 Retail')">Desur 2 (<span id="countAreaDesur2">73</span>)</div>
       <div class="filter-chip" id="chip-area-haveri" onclick="setSalesAreaFilter('Haveri Retail')">Haveri (<span id="countAreaHaveri">89</span>)</div>
@@ -1551,6 +1566,9 @@ html_template = f"""<!DOCTYPE html>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span>+ Add New Site</span>
           </button>
+          <button onclick="openQrModal()" style="background:#fdb813; color:#002b66; border:none; padding:8px 12px; border-radius:8px; font-weight:700; font-size:12px; cursor:pointer;">
+            📱 Site QR Code
+          </button>
           <button onclick="exportCSV()" style="background:rgba(255,255,255,0.15); color:white; border:1px solid rgba(255,255,255,0.3); padding:8px 12px; border-radius:8px; font-weight:600; font-size:12px; cursor:pointer;">
             Export CSV
           </button>
@@ -1625,6 +1643,19 @@ html_template = f"""<!DOCTYPE html>
       </div>
 
       <div class="modal-body">
+        <!-- GPS Match Banner (shown when opened via Universal Site QR scan) -->
+        <div id="modalGpsMatchBanner" style="display:none; background:linear-gradient(135deg,#ecfdf5 0%,#e0f2fe 100%); border:1.5px solid #10b981; border-radius:12px; padding:10px 12px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">
+            <span id="modalMatchStatus" style="font-size:11px; font-weight:800; color:#065f46; background:#d1fae5; padding:2px 8px; border-radius:999px;">✓ Matched via GPS</span>
+            <span id="modalMatchAccuracy" style="font-size:10px; color:#475569; font-weight:600;"></span>
+          </div>
+          <div id="modalMatchCoords" style="font-size:10.5px; color:#334155; font-weight:500;"></div>
+          <div id="modalNearbySwitchers" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed rgba(16,185,129,0.4);">
+            <div style="font-size:10px; font-weight:700; color:#475569; margin-bottom:4px;">Other nearby sites:</div>
+            <div id="modalNearbyButtons" style="display:flex; flex-wrap:wrap; gap:5px;"></div>
+          </div>
+        </div>
+
         <!-- Big Quick Actions -->
         <div class="modal-quick-actions">
           <a id="modalCallBtn" href="#" class="modal-action-btn" style="background:#059669;">
@@ -2125,6 +2156,51 @@ html_template = f"""<!DOCTYPE html>
     </div>
   </div>
 
+  <!-- UNIVERSAL SITE QR CODE MODAL -->
+  <div id="qrModal" class="modal-overlay" onclick="if(event.target===this) closeQrModal()">
+    <div class="modal-sheet" style="max-width:460px;">
+      <div class="modal-handle-bar"></div>
+      <div class="modal-header" style="display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <h2 style="font-size:16px; font-weight:800;">Universal Site Locator QR</h2>
+          <div style="font-size:11.5px; color:rgba(255,255,255,0.85);">One QR for all 410+ outlets • Auto-matches GPS Lat/Long</div>
+        </div>
+        <button class="modal-close-btn" onclick="closeQrModal()" style="position:static; margin:0;">✕</button>
+      </div>
+      <div class="modal-body" style="align-items:center; text-align:center;">
+        <img id="qrCardPreviewImg" src="data:image/png;base64,{SITE_QR_CARD_B64}" alt="BPCL Universal Site Locator QR Code" style="width:100%; max-width:310px; border-radius:14px; border:1px solid var(--slate-200); box-shadow:0 6px 20px rgba(0,43,102,0.12);" />
+
+        <div style="font-size:11px; color:var(--slate-600); background:var(--slate-50); border:1px solid var(--slate-200); border-radius:8px; padding:8px 10px; width:100%; word-break:break-all;">
+          <strong>Scan URL:</strong> <span id="qrScanUrlText">{SITE_QR_URL}</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%;">
+          <button onclick="downloadQrImage()" style="background:#0044a8; color:white; border:none; padding:10px 12px; border-radius:10px; font-size:12px; font-weight:700; cursor:pointer;">⬇ Download QR</button>
+          <button onclick="printQrCard()" style="background:#0f172a; color:white; border:none; padding:10px 12px; border-radius:10px; font-size:12px; font-weight:700; cursor:pointer;">🖨 Print QR</button>
+          <button onclick="copyQrLink()" style="background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1; padding:10px 12px; border-radius:10px; font-size:12px; font-weight:700; cursor:pointer;">📋 Copy Link</button>
+          <button onclick="closeQrModal(); startSiteQrAutoMatch();" style="background:#059669; color:white; border:none; padding:10px 12px; border-radius:10px; font-size:12px; font-weight:700; cursor:pointer;">📍 Match My Site</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GPS SITE MATCHING OVERLAY (AUTO-SHOWN ON ?scan=1) -->
+  <div id="qrScanOverlay" style="display:none; position:fixed; inset:0; background:rgba(0,31,77,0.88); backdrop-filter:blur(6px); z-index:9999; align-items:center; justify-content:center; padding:20px;">
+    <div style="background:white; border-radius:20px; padding:26px 22px; max-width:340px; width:100%; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.35);">
+      <div id="qrScanSpinner" style="width:64px; height:64px; margin:0 auto 14px; border-radius:50%; background:#e0f2fe; display:flex; align-items:center; justify-content:center; position:relative;">
+        <div class="gps-pulse" style="width:64px; height:64px;"></div>
+        <span style="font-size:26px; position:relative; z-index:2;">📍</span>
+      </div>
+      <h3 id="qrScanTitle" style="font-size:16px; font-weight:800; color:#0f172a; margin-bottom:6px;">Locating Your BPCL Site...</h3>
+      <p id="qrScanDesc" style="font-size:12.5px; color:#64748b; line-height:1.45; margin-bottom:16px;">Please allow GPS location access so we can match your coordinates to the exact retail outlet.</p>
+      <div id="qrScanActions" style="display:none; flex-direction:column; gap:8px;">
+        <button onclick="startSiteQrAutoMatch()" style="background:#0044a8; color:white; border:none; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer;">↻ Retry GPS Match</button>
+        <button onclick="dismissQrScanOverlay()" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:9px 14px; border-radius:10px; font-size:12px; font-weight:600; cursor:pointer;">Browse All Outlets</button>
+      </div>
+      <button id="qrScanCancelBtn" onclick="dismissQrScanOverlay()" style="background:none; border:none; color:#94a3b8; font-size:12px; font-weight:600; cursor:pointer; padding:4px 8px;">Cancel</button>
+    </div>
+  </div>
+
   <!-- TOAST MESSAGE -->
   <div id="toast" class="toast-msg">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -2273,6 +2349,12 @@ html_template = f"""<!DOCTYPE html>
       renderCards();
       setupSearch();
       setupPWA();
+
+      // Auto-match GPS & open site details when scanned from the Universal Site QR Code
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('scan') === '1' || params.get('qr') === '1' || params.get('locate') === '1') {{
+        setTimeout(() => startSiteQrAutoMatch(), 350);
+      }}
     }});
 
     function setupSearch() {{
@@ -2670,7 +2752,7 @@ html_template = f"""<!DOCTYPE html>
 
     function renderMap() {{
       const container = document.getElementById('mapView');
-      if (!container) return;
+      if (!container || typeof L === 'undefined') return;
 
       if (!mapInstance) {{
         mapInstance = L.map('mapView', {{
@@ -2816,38 +2898,40 @@ html_template = f"""<!DOCTYPE html>
       const sortedByDist = [...DEALERS_DATA].filter(d => d.lat && d.lng).sort((a, b) => a._distKm - b._distKm);
       const topNearest = sortedByDist.slice(0, 6);
 
-      // Create/update user GPS pulsating marker
-      if (!mapInstance) renderMap();
-      if (userGpsMarker && mapInstance) mapInstance.removeLayer(userGpsMarker);
-      if (userGpsCircle && mapInstance) mapInstance.removeLayer(userGpsCircle);
-      if (nearestConnectorLine && mapInstance) mapInstance.removeLayer(nearestConnectorLine);
+      // Create/update user GPS pulsating marker (only if Leaflet loaded)
+      if (typeof L !== 'undefined') {{
+        if (!mapInstance) renderMap();
+        if (userGpsMarker && mapInstance) mapInstance.removeLayer(userGpsMarker);
+        if (userGpsCircle && mapInstance) mapInstance.removeLayer(userGpsCircle);
+        if (nearestConnectorLine && mapInstance) mapInstance.removeLayer(nearestConnectorLine);
 
-      const userIcon = L.divIcon({{
-        className: 'gps-marker-container',
-        html: '<div class="gps-marker"><div class="gps-pulse"></div><div class="gps-dot"></div></div>',
-        iconSize: [22, 22],
-        iconAnchor: [11, 11]
-      }});
+        const userIcon = L.divIcon({{
+          className: 'gps-marker-container',
+          html: '<div class="gps-marker"><div class="gps-pulse"></div><div class="gps-dot"></div></div>',
+          iconSize: [22, 22],
+          iconAnchor: [11, 11]
+        }});
 
-      userGpsMarker = L.marker([lat, lng], {{ icon: userIcon, zIndexOffset: 2000 }});
-      userGpsMarker.bindPopup(`
-        <div style="font-size:12px; font-weight:600;">
-          <strong>📍 Your Current GPS Location</strong>
-          <div style="color:#64748b; font-size:11px; margin-top:2px;">Accuracy: &plusmn;${{Math.round(accuracy || 20)}}m</div>
-        </div>
-      `);
+        userGpsMarker = L.marker([lat, lng], {{ icon: userIcon, zIndexOffset: 2000 }});
+        userGpsMarker.bindPopup(`
+          <div style="font-size:12px; font-weight:600;">
+            <strong>📍 Your Current GPS Location</strong>
+            <div style="color:#64748b; font-size:11px; margin-top:2px;">Accuracy: &plusmn;${{Math.round(accuracy || 20)}}m</div>
+          </div>
+        `);
 
-      userGpsCircle = L.circle([lat, lng], {{
-        radius: Math.max(accuracy || 40, 60),
-        color: '#0066ff',
-        fillColor: '#0066ff',
-        fillOpacity: 0.12,
-        weight: 1.5
-      }});
+        userGpsCircle = L.circle([lat, lng], {{
+          radius: Math.max(accuracy || 40, 60),
+          color: '#0066ff',
+          fillColor: '#0066ff',
+          fillOpacity: 0.12,
+          weight: 1.5
+        }});
 
-      if (mapInstance) {{
-        userGpsMarker.addTo(mapInstance);
-        userGpsCircle.addTo(mapInstance);
+        if (mapInstance) {{
+          userGpsMarker.addTo(mapInstance);
+          userGpsCircle.addTo(mapInstance);
+        }}
       }}
 
       // Populate Nearest Drawer
@@ -2877,7 +2961,7 @@ html_template = f"""<!DOCTYPE html>
       }}
 
       // Draw dashed connector line to closest outlet
-      if (topNearest.length > 0 && mapInstance) {{
+      if (topNearest.length > 0 && typeof L !== 'undefined' && mapInstance) {{
         const closest = topNearest[0];
         nearestConnectorLine = L.polyline([[lat, lng], [closest.lat, closest.lng]], {{
           color: '#0044a8',
@@ -2939,6 +3023,141 @@ html_template = f"""<!DOCTYPE html>
           icon.textContent = drawer.classList.contains('minimized') ? '▲ Expand' : '▼ Minimize';
         }}
       }}
+    }}
+
+    // =========================================================================
+    // UNIVERSAL SITE QR CODE & AUTO GPS SITE MATCHER
+    // =========================================================================
+    const SITE_QR_URL = "{SITE_QR_URL}";
+    function getQrCardDataUrl() {{
+      const img = document.getElementById('qrCardPreviewImg');
+      return img ? img.src : '';
+    }}
+
+    function openQrModal() {{
+      const modal = document.getElementById('qrModal');
+      if (modal) modal.style.display = 'flex';
+    }}
+
+    function closeQrModal() {{
+      const modal = document.getElementById('qrModal');
+      if (modal) modal.style.display = 'none';
+    }}
+
+    function copyQrLink() {{
+      if (navigator.clipboard && navigator.clipboard.writeText) {{
+        navigator.clipboard.writeText(SITE_QR_URL).then(() => {{
+          showToast('QR link copied to clipboard!');
+        }}).catch(() => fallbackCopyText(SITE_QR_URL, 'QR link copied!'));
+      }} else {{
+        fallbackCopyText(SITE_QR_URL, 'QR link copied!');
+      }}
+    }}
+
+    function fallbackCopyText(text, successMsg) {{
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {{
+        document.execCommand('copy');
+        showToast(successMsg || 'Copied!');
+      }} catch (e) {{
+        showToast('Could not copy link');
+      }}
+      document.body.removeChild(ta);
+    }}
+
+    function downloadQrImage() {{
+      const a = document.createElement('a');
+      a.href = 'bpcl_site_locator_qr.png';
+      a.download = 'BPCL_Belgaum_Site_Locator_QR.png';
+      // Fallback to embedded base64 if file URL isn't available offline
+      if (location.protocol === 'file:') {{
+        a.href = getQrCardDataUrl();
+      }}
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('Downloading BPCL Site QR Code...');
+    }}
+
+    function printQrCard() {{
+      const w = window.open('', '_blank', 'width=680,height=880');
+      if (!w) {{
+        showToast('Please allow popups to print QR card.');
+        return;
+      }}
+      w.document.write(`<!DOCTYPE html><html><head><title>BPCL Site Locator QR</title><style>body{{margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#fff;}}img{{max-width:95vw;max-height:95vh;}}</style></head><body><img src="${{getQrCardDataUrl()}}" onload="window.print();"/></body></html>`);
+      w.document.close();
+    }}
+
+    function dismissQrScanOverlay() {{
+      const overlay = document.getElementById('qrScanOverlay');
+      if (overlay) overlay.style.display = 'none';
+    }}
+
+    function startSiteQrAutoMatch() {{
+      const overlay = document.getElementById('qrScanOverlay');
+      const title = document.getElementById('qrScanTitle');
+      const desc = document.getElementById('qrScanDesc');
+      const actions = document.getElementById('qrScanActions');
+      const cancelBtn = document.getElementById('qrScanCancelBtn');
+
+      if (overlay) overlay.style.display = 'flex';
+      if (title) title.textContent = 'Locating Your BPCL Site...';
+      if (desc) desc.textContent = 'Please allow GPS location access so we can match your coordinates to the exact retail outlet.';
+      if (actions) actions.style.display = 'none';
+      if (cancelBtn) cancelBtn.style.display = 'inline-block';
+
+      if (!navigator.geolocation) {{
+        if (title) title.textContent = 'GPS Not Supported';
+        if (desc) desc.textContent = 'Your browser does not support GPS geolocation. Please search for the site manually.';
+        if (actions) actions.style.display = 'flex';
+        if (cancelBtn) cancelBtn.style.display = 'none';
+        return;
+      }}
+
+      navigator.geolocation.getCurrentPosition(
+        pos => {{
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const accuracy = pos.coords.accuracy;
+
+          handleLocationSuccess(lat, lng, accuracy, false);
+
+          const sorted = [...DEALERS_DATA]
+            .filter(d => d.lat && d.lng)
+            .sort((a, b) => a._distKm - b._distKm);
+
+          dismissQrScanOverlay();
+
+          if (sorted.length > 0) {{
+            openDealerModal(sorted[0].id, {{
+              fromQrScan: true,
+              userLat: lat,
+              userLng: lng,
+              accuracy: accuracy,
+              nearby: sorted.slice(0, 3)
+            }});
+          }} else {{
+            showToast('No sites with GPS coordinates found.');
+          }}
+        }},
+        err => {{
+          if (title) title.textContent = 'Could Not Match Location';
+          let msg = 'Unable to get your current GPS coordinates. Please check location settings and retry.';
+          if (err && err.code === 1) {{
+            msg = 'Location permission was denied. Please allow GPS access in your browser site settings, then tap Retry.';
+          }}
+          if (desc) desc.textContent = msg;
+          if (actions) actions.style.display = 'flex';
+          if (cancelBtn) cancelBtn.style.display = 'none';
+        }},
+        {{ enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }}
+      );
     }}
 
     // =========================================================================
@@ -3177,16 +3396,68 @@ html_template = f"""<!DOCTYPE html>
     // =========================================================================
     // MODAL LOGIC & DETAIL VIEW
     // =========================================================================
-    function openDealerModal(roid) {{
+    function openDealerModal(roid, matchInfo) {{
       const d = DEALERS_DATA.find(item => item.id === roid);
       if (!d) return;
       currentModalDealer = d;
+
+      // Show GPS match banner when opened from QR scan or when matchInfo is provided
+      const banner = document.getElementById('modalGpsMatchBanner');
+      if (banner) {{
+        if (matchInfo && matchInfo.fromQrScan) {{
+          const distKm = d._distKm != null ? d._distKm : 9999;
+          const statusEl = document.getElementById('modalMatchStatus');
+          const accEl = document.getElementById('modalMatchAccuracy');
+          const coordsEl = document.getElementById('modalMatchCoords');
+          const nearbyWrap = document.getElementById('modalNearbySwitchers');
+          const nearbyBtns = document.getElementById('modalNearbyButtons');
+
+          banner.style.display = 'block';
+          if (distKm <= 0.25) {{
+            banner.style.background = 'linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%)';
+            banner.style.borderColor = '#10b981';
+            statusEl.style.background = '#059669';
+            statusEl.style.color = '#ffffff';
+            statusEl.textContent = `✓ Exact Site Match • ${{formatDistance(distKm)}}`;
+          }} else if (distKm <= 1.0) {{
+            banner.style.background = 'linear-gradient(135deg,#eff6ff 0%,#dbeafe 100%)';
+            banner.style.borderColor = '#3b82f6';
+            statusEl.style.background = '#0044a8';
+            statusEl.style.color = '#ffffff';
+            statusEl.textContent = `📍 Closest Site • ${{formatDistance(distKm)}} away`;
+          }} else {{
+            banner.style.background = 'linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%)';
+            banner.style.borderColor = '#f59e0b';
+            statusEl.style.background = '#d97706';
+            statusEl.style.color = '#ffffff';
+            statusEl.textContent = `📍 Nearest Outlet • ${{formatDistance(distKm)}} away`;
+          }}
+
+          accEl.textContent = matchInfo.accuracy ? `GPS ±${{Math.round(matchInfo.accuracy)}}m` : '';
+          coordsEl.textContent = `Your GPS: ${{matchInfo.userLat.toFixed(5)}}, ${{matchInfo.userLng.toFixed(5)}}`;
+
+          const others = (matchInfo.nearby || []).filter(x => x.id !== d.id);
+          if (others.length > 0 && nearbyWrap && nearbyBtns) {{
+            nearbyWrap.style.display = 'block';
+            nearbyBtns.innerHTML = (matchInfo.nearby || []).map(s => `
+              <button onclick='openDealerModal(${{JSON.stringify(s.id)}}, window.__lastQrMatchInfo)' style="border:1px solid ${{s.id === d.id ? '#0044a8' : '#cbd5e1'}}; background:${{s.id === d.id ? '#0044a8' : '#ffffff'}}; color:${{s.id === d.id ? '#ffffff' : '#1e293b'}}; border-radius:8px; padding:4px 8px; font-size:10.5px; font-weight:700; cursor:pointer;">
+                ${{s.name.length > 18 ? s.name.slice(0, 18) + '…' : s.name}} (${{formatDistance(s._distKm)}})
+              </button>
+            `).join('');
+            window.__lastQrMatchInfo = matchInfo;
+          }} else if (nearbyWrap) {{
+            nearbyWrap.style.display = 'none';
+          }}
+        }} else {{
+          banner.style.display = 'none';
+        }}
+      }}
 
       document.getElementById('modalRoidTag').textContent = `#${{d.id}}`;
       document.getElementById('modalAreaTag').textContent = d.area;
       document.getElementById('modalName').textContent = d.name;
       if (d._distKm != null && d._distKm < 9999) {{
-        document.getElementById('modalDistrict').innerHTML = `${{d.dist}}, Karnataka &bull; <span style="color:#0369a1; font-weight:700;">📍 ${{formatDistance(d._distKm)}} away</span>`;
+        document.getElementById('modalDistrict').innerHTML = `${{d.dist}}, Karnataka &bull; <span style="color:#fde68a; font-weight:700;">📍 ${{formatDistance(d._distKm)}} away</span>`;
       }} else {{
         document.getElementById('modalDistrict').textContent = `${{d.dist}}, Karnataka`;
       }}
